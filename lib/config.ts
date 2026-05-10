@@ -91,11 +91,15 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
 };
 
-export async function getAppConfig(): Promise<AppConfig> {
+export async function getAppConfig(tenantId?: string): Promise<AppConfig> {
   try {
-    const { data, error } = await supabase
+    let query = supabase
       .from("app_config")
       .select("key, value");
+
+    if (tenantId) query = query.eq("tenant_id", tenantId);
+
+    const { data, error } = await query;
 
     if (error || !data || data.length === 0) return DEFAULT_CONFIG;
 

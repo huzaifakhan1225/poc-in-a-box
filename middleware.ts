@@ -5,22 +5,29 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get(ADMIN_COOKIE)?.value;
 
-  // Protect admin pages (except login)
+  // Protect admin pages (except login and change-password)
   if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
-    if (!token || !(await verifyAdminToken(token))) {
+    const session = token ? await verifyAdminToken(token) : null;
+    if (!session?.tenantId) {
       const res = NextResponse.redirect(new URL("/admin/login", req.url));
       res.cookies.delete(ADMIN_COOKIE);
       return res;
     }
+    // Force password change before accessing any other admin page
+    if (session.mustChangePassword && pathname !== "/admin/change-password") {
+      return NextResponse.redirect(new URL("/admin/change-password", req.url));
+    }
   }
 
-  // Protect admin API routes (except login and seed)
+  // Protect admin API routes (except login, seed, and change-password)
   if (
     pathname.startsWith("/api/admin") &&
     pathname !== "/api/admin/login" &&
-    pathname !== "/api/admin/seed"
+    pathname !== "/api/admin/seed" &&
+    pathname !== "/api/admin/change-password"
   ) {
-    if (!token || !(await verifyAdminToken(token))) {
+    const session = token ? await verifyAdminToken(token) : null;
+    if (!session?.tenantId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
   }

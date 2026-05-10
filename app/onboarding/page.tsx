@@ -70,24 +70,36 @@ export default function OnboardingPage() {
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [loadingProgress, setLoadingProgress] = useState(0);
 
+  const tenantQuery = () => {
+    if (typeof window === "undefined") return "";
+    const tenant =
+      new URLSearchParams(window.location.search).get("tenant") ||
+      localStorage.getItem("cognna_tenant") ||
+      "";
+    return tenant ? `?tenant=${encodeURIComponent(tenant)}` : "";
+  };
+
   useEffect(() => {
     Promise.all([
-      fetch("/api/onboarding/questions").then((r) => r.json()),
-      fetch("/api/config").then((r) => r.json()),
+      fetch(`/api/onboarding/questions${tenantQuery()}`).then((r) => r.json()),
+      fetch(`/api/config${tenantQuery()}`).then((r) => r.json()),
     ]).then(([qData, cfg]) => {
+      if (cfg.tenant?.slug && typeof window !== "undefined") {
+        localStorage.setItem("cognna_tenant", cfg.tenant.slug);
+      }
       setQuestions(qData.questions || []);
       if (cfg.loadingMessages?.length) setLoadingMessages(cfg.loadingMessages);
       if (cfg.userJourney) setJourneyConfig(cfg.userJourney);
 
       // Skip onboarding if configured
       if (cfg.userJourney?.skipOnboarding) {
-        router.replace("/dashboard");
+        router.replace(`/dashboard${tenantQuery()}`);
         return;
       }
 
       // If no questions configured, skip to dashboard
       if ((qData.questions || []).length === 0) {
-        router.replace("/dashboard");
+        router.replace(`/dashboard${tenantQuery()}`);
         return;
       }
 
@@ -106,13 +118,13 @@ export default function OnboardingPage() {
     if (!journeyConfig.showLoadingScreen) {
       // No loading screen — submit and redirect immediately
       const email = typeof window !== "undefined" ? localStorage.getItem("cognna_email") || "" : "";
-      fetch("/api/onboarding", {
+      fetch(`/api/onboarding${tenantQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, ...answers }),
       }).catch(() => {});
       if (typeof window !== "undefined") localStorage.setItem("cognna_profile", JSON.stringify(answers));
-      router.push("/dashboard");
+      router.push(`/dashboard${tenantQuery()}`);
       return;
     }
 
@@ -131,7 +143,7 @@ export default function OnboardingPage() {
 
       const email = typeof window !== "undefined" ? localStorage.getItem("cognna_email") || "" : "";
       try {
-        await fetch("/api/onboarding", {
+        await fetch(`/api/onboarding${tenantQuery()}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, ...answers }),
@@ -139,7 +151,7 @@ export default function OnboardingPage() {
       } catch {}
 
       if (typeof window !== "undefined") localStorage.setItem("cognna_profile", JSON.stringify(answers));
-      setTimeout(() => router.push("/dashboard"), 400);
+      setTimeout(() => router.push(`/dashboard${tenantQuery()}`), 400);
     }, duration);
 
     return () => {

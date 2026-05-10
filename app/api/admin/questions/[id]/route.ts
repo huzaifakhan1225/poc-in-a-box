@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { requireAdminTenant } from "@/lib/tenant";
 
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const admin = await requireAdminTenant(req, "admin");
+  if ("response" in admin) return admin.response;
+
   const { id } = await params;
   const body = await req.json();
   const { question, subtitle, icon_name, display_order, enabled } = body;
@@ -19,6 +23,7 @@ export async function PUT(
   const { data, error } = await supabase
     .from("onboarding_questions")
     .update(update)
+    .eq("tenant_id", admin.session.activeTenantId)
     .eq("id", id)
     .select()
     .single();
@@ -29,14 +34,18 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const admin = await requireAdminTenant(req, "admin");
+  if ("response" in admin) return admin.response;
+
   const { id } = await params;
 
   const { error } = await supabase
     .from("onboarding_questions")
     .delete()
+    .eq("tenant_id", admin.session.activeTenantId)
     .eq("id", id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

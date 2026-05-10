@@ -1,20 +1,36 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
+import { resolveTenantByHint } from "@/lib/tenant";
 
 // One-time endpoint to create the first admin.
-// Requires ADMIN_EMAIL and ADMIN_PASSWORD env vars.
+// Requires ADMIN_EMAIL, ADMIN_PASSWORD, and either DEFAULT_TENANT_ID or DEFAULT_TENANT_SLUG.
 // Only works when no admins exist yet.
 export async function POST() {
   const email = process.env.ADMIN_EMAIL;
   const password = process.env.ADMIN_PASSWORD;
+  const tenantHint =
+    process.env.DEFAULT_TENANT_ID ||
+    process.env.NEXT_PUBLIC_DEFAULT_TENANT_ID ||
+    process.env.DEFAULT_TENANT_SLUG ||
+    process.env.NEXT_PUBLIC_DEFAULT_TENANT_SLUG;
 
-  if (!email || !password) {
+  if (!email || !password || !tenantHint) {
     return NextResponse.json(
-      { error: "ADMIN_EMAIL and ADMIN_PASSWORD env vars are required" },
+      { error: "ADMIN_EMAIL, ADMIN_PASSWORD, and DEFAULT_TENANT_ID or DEFAULT_TENANT_SLUG env vars are required" },
       { status: 400 }
     );
   }
+
+  const tenant = await resolveTenantByHint(tenantHint);
+  if (!tenant) {
+    return NextResponse.json(
+      { error: `Tenant not found for hint "${tenantHint}". Run the migration first.` },
+      { status: 400 }
+    );
+  }
+
+  const tenantId = tenant.id;
 
   const { count } = await supabase
     .from("admins")
@@ -31,7 +47,12 @@ export async function POST() {
 
   const { error } = await supabase
     .from("admins")
-    .insert({ email: email.toLowerCase(), password_hash });
+    .insert({
+      tenant_id: tenantId,
+      email: email.toLowerCase(),
+      password_hash,
+      role_type: "owner",
+    });
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

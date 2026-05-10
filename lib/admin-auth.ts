@@ -7,8 +7,23 @@ const SECRET = new TextEncoder().encode(
 export const ADMIN_COOKIE = "admin_session";
 export const SESSION_MAX_AGE = 60 * 60 * 8; // 8 hours
 
-export async function signAdminToken(adminId: string, email: string): Promise<string> {
-  return new SignJWT({ sub: adminId, email })
+export interface AdminTokenPayload {
+  sub: string;
+  email: string;
+  tenantId: string;
+  tenantSlug?: string;
+  tenantName?: string;
+  tenantType?: string;
+  role: string;
+  mustChangePassword?: boolean;
+  // Set when a partner/agency admin is viewing a different tenant's context
+  activeTenantId?: string;
+  activeTenantSlug?: string;
+  activeTenantName?: string;
+}
+
+export async function signAdminToken(payload: AdminTokenPayload): Promise<string> {
+  return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)
@@ -17,10 +32,10 @@ export async function signAdminToken(adminId: string, email: string): Promise<st
 
 export async function verifyAdminToken(
   token: string
-): Promise<{ sub: string; email: string } | null> {
+): Promise<AdminTokenPayload | null> {
   try {
     const { payload } = await jwtVerify(token, SECRET);
-    return payload as { sub: string; email: string };
+    return payload as unknown as AdminTokenPayload;
   } catch {
     return null;
   }

@@ -71,12 +71,21 @@ export default function DashboardPage() {
   const [completedPlaybooks, setCompletedPlaybooks] = useState<Set<string>>(new Set());
   const [playbookStep, setPlaybookStep] = useState(0);
 
+  const tenantQuery = () => {
+    if (typeof window === "undefined") return "";
+    const tenant =
+      new URLSearchParams(window.location.search).get("tenant") ||
+      localStorage.getItem("cognna_tenant") ||
+      "";
+    return tenant ? `?tenant=${encodeURIComponent(tenant)}` : "";
+  };
+
   useEffect(() => {
     const stored = typeof window !== "undefined" ? localStorage.getItem("cognna_profile") : null;
-    if (!stored) { router.replace("/onboarding"); return; }
+    if (!stored) { router.replace(`/onboarding${tenantQuery()}`); return; }
     setProfile(JSON.parse(stored) as SandboxProfile);
 
-    fetch("/api/config")
+    fetch(`/api/config${tenantQuery()}`)
       .then((r) => r.json())
       .then((cfg) => {
         if (cfg.dashboardConfig) {

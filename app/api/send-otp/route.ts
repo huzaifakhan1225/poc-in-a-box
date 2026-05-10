@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { setOTP } from "@/lib/otp-store";
 import { supabase } from "@/lib/supabase";
+import { requireTenant, withTenantCookie } from "@/lib/tenant";
 
 export async function POST(req: NextRequest) {
+  const tenantResult = await requireTenant(req);
+  if ("response" in tenantResult) return tenantResult.response;
+  const { tenant } = tenantResult;
+
   const { email } = await req.json();
 
   if (!email || !email.includes("@")) {
@@ -10,7 +15,7 @@ export async function POST(req: NextRequest) {
   }
 
   const code = Math.floor(100000 + Math.random() * 900000).toString();
-  setOTP(email, code);
+  setOTP(email, code, tenant.id);
 
   const emailHtml = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; background: #080c14; color: #f1f5f9; padding: 48px 40px; border-radius: 16px;">
@@ -38,11 +43,12 @@ export async function POST(req: NextRequest) {
 
   await supabase.from("leads").upsert(
     {
+      tenant_id: tenant.id,
       email: email.toLowerCase(),
       otp_sent_at: new Date().toISOString(),
       email_content: emailHtml,
     },
-    { onConflict: "email", ignoreDuplicates: false }
+    { onConflict: "tenant_id,email", ignoreDuplicates: false }
   );
 
   if (process.env.RESEND_API_KEY) {
@@ -51,7 +57,7 @@ export async function POST(req: NextRequest) {
       const resend = new Resend(process.env.RESEND_API_KEY);
 
       const { error } = await resend.emails.send({
-        from: "COGNNA <onboarding@resend.dev>",
+        from: "COGNNA <noreply@resend.cognna.co>",
         to: email,
         subject: `${code} is your COGNNA verification code`,
         html: emailHtml,
@@ -69,5 +75,5 @@ export async function POST(req: NextRequest) {
     console.log(`[OTP] Code for ${email}: ${code}`);
   }
 
-  return NextResponse.json({ success: true });
+  return withTenantCookie(NextResponse.json({ success: true, tenant }), tenant);
 }

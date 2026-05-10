@@ -30,6 +30,15 @@ export default function HomePage() {
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const router = useRouter();
 
+  const tenantQuery = () => {
+    if (typeof window === "undefined") return "";
+    const tenant =
+      new URLSearchParams(window.location.search).get("tenant") ||
+      localStorage.getItem("cognna_tenant") ||
+      "";
+    return tenant ? `?tenant=${encodeURIComponent(tenant)}` : "";
+  };
+
   const startResendTimer = useCallback(() => {
     setResendTimer(RESEND_COOLDOWN);
     if (timerRef.current) clearInterval(timerRef.current);
@@ -59,7 +68,7 @@ export default function HomePage() {
     setError("");
 
     try {
-      const res = await fetch("/api/send-otp", {
+      const res = await fetch(`/api/send-otp${tenantQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim() }),
@@ -108,7 +117,7 @@ export default function HomePage() {
     setError("");
 
     try {
-      const res = await fetch("/api/verify-otp", {
+      const res = await fetch(`/api/verify-otp${tenantQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), code }),
@@ -119,8 +128,10 @@ export default function HomePage() {
       }
       if (typeof window !== "undefined") {
         localStorage.setItem("cognna_email", email.trim());
+        const tenant = new URLSearchParams(window.location.search).get("tenant");
+        if (tenant) localStorage.setItem("cognna_tenant", tenant);
       }
-      router.push("/onboarding");
+      router.push(`/onboarding${tenantQuery()}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setOtp(["", "", "", "", "", ""]);
@@ -134,7 +145,7 @@ export default function HomePage() {
     if (resendTimer > 0) return;
     setError("");
     try {
-      await fetch("/api/send-otp", {
+      await fetch(`/api/send-otp${tenantQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim() }),

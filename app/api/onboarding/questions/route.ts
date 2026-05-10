@@ -1,14 +1,20 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
+import { requireTenant, withTenantCookie } from "@/lib/tenant";
 
 // Public endpoint — returns enabled questions with their options
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const tenantResult = await requireTenant(req);
+  if ("response" in tenantResult) return tenantResult.response;
+  const { tenant } = tenantResult;
+
   const { data, error } = await supabase
     .from("onboarding_questions")
     .select(`
       id, question, subtitle, icon_name, display_order,
       onboarding_options ( id, value, label, description, display_order )
     `)
+    .eq("tenant_id", tenant.id)
     .eq("enabled", true)
     .order("display_order", { ascending: true });
 
@@ -21,5 +27,5 @@ export async function GET() {
     ),
   }));
 
-  return NextResponse.json({ questions: sorted });
+  return withTenantCookie(NextResponse.json({ questions: sorted, tenant }), tenant);
 }

@@ -1,29 +1,182 @@
 @import "tailwindcss";
 
+/* ============================================================
+   LIGHT MODE (default)
+   ============================================================ */
 :root {
-  --background: #080c14;
-  --foreground: #f1f5f9;
+  /* Background & surface */
+  --background:       #ffffff;
+  --foreground:       oklch(0.145 0 0);
+  --card:             #ffffff;
+  --card-foreground:  oklch(0.145 0 0);
 
-  /* Brand theme — overridden at runtime by layout.tsx style injection */
-  --primary: #2563eb;
-  --primary-mid: #3b82f6;
-  --primary-light: #60a5fa;
-  --secondary: #0ea5e9;
+  /* Primary */
+  --primary:            #030213;
+  --primary-foreground: #ffffff;
+
+  /* Secondary */
+  --secondary:            oklch(0.95 0.0058 264.53);
+  --secondary-foreground: #030213;
+
+  /* Accent & muted */
+  --accent:             #e9ebef;
+  --accent-foreground:  #030213;
+  --muted:              #ececf0;
+  --muted-foreground:   #717182;
+
+  /* Status */
+  --destructive:            #d4183d;
+  --destructive-foreground: #ffffff;
+
+  /* Borders & inputs */
+  --border: rgba(0, 0, 0, 0.1);
+  --input:  #f3f3f5;
+  --switch-bg: #cbced4;
+
+  /* Sidebar */
+  --sidebar:         oklch(0.985 0 0);
+  --sidebar-primary: #030213;
+  --sidebar-accent:  oklch(0.97 0 0);
+
+  /* Charts */
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6   0.118 184.704);
+  --chart-3: oklch(0.398 0.07  227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+
+  /* Brand theme — overridden at runtime by admin config */
+  --brand-primary:       #2563eb;
+  --brand-primary-mid:   #3b82f6;
+  --brand-primary-light: #60a5fa;
+  --brand-secondary:     #0ea5e9;
 }
 
+/* ============================================================
+   DARK MODE
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Background & surface */
+    --background:       oklch(0.145 0 0);
+    --foreground:       oklch(0.985 0 0);
+    --card:             oklch(0.145 0 0);
+    --card-foreground:  oklch(0.985 0 0);
+
+    /* Primary */
+    --primary:            oklch(0.985 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+
+    /* Secondary */
+    --secondary:            oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+
+    /* Accent & muted */
+    --accent:             oklch(0.269 0 0);
+    --accent-foreground:  oklch(0.985 0 0);
+    --muted:              oklch(0.269 0 0);
+    --muted-foreground:   oklch(0.708 0 0);
+
+    /* Status */
+    --destructive:            oklch(0.396 0.141 25.723);
+    --destructive-foreground: oklch(0.637 0.237 25.331);
+
+    /* Borders & inputs */
+    --border:    rgba(255, 255, 255, 0.1);
+    --input:     oklch(0.205 0 0);
+    --switch-bg: oklch(0.35 0 0);
+
+    /* Sidebar */
+    --sidebar:         oklch(0.205 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-accent:  oklch(0.269 0 0);
+
+    /* Charts */
+    --chart-1: oklch(0.488 0.243 264.376);
+    --chart-2: oklch(0.696 0.17  162.48);
+    --chart-3: oklch(0.769 0.188 70.08);
+    --chart-4: oklch(0.627 0.265 303.9);
+    --chart-5: oklch(0.645 0.246 16.439);
+  }
+}
+
+/* Manual .dark class override (for theme toggle support) */
+.dark {
+  --background:       oklch(0.145 0 0);
+  --foreground:       oklch(0.985 0 0);
+  --card:             oklch(0.145 0 0);
+  --card-foreground:  oklch(0.985 0 0);
+  --primary:            oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary:            oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --accent:             oklch(0.269 0 0);
+  --accent-foreground:  oklch(0.985 0 0);
+  --muted:              oklch(0.269 0 0);
+  --muted-foreground:   oklch(0.708 0 0);
+  --destructive:            oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border:    rgba(255, 255, 255, 0.1);
+  --input:     oklch(0.205 0 0);
+  --switch-bg: oklch(0.35 0 0);
+  --sidebar:         oklch(0.205 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-accent:  oklch(0.269 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17  162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+}
+
+/* ============================================================
+   THEME TOKENS → TAILWIND
+   ============================================================ */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background:       var(--background);
+  --color-foreground:       var(--foreground);
+  --color-card:             var(--card);
+  --color-card-foreground:  var(--card-foreground);
+
+  --color-primary:            var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary:            var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-accent:             var(--accent);
+  --color-accent-foreground:  var(--accent-foreground);
+  --color-muted:              var(--muted);
+  --color-muted-foreground:   var(--muted-foreground);
+
+  --color-destructive:            var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-border:    var(--border);
+  --color-input:     var(--input);
+
+  --color-sidebar:         var(--sidebar);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-accent:  var(--sidebar-accent);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Brand (runtime-overridable) */
+  --color-brand:       var(--brand-primary);
+  --color-brand-mid:   var(--brand-primary-mid);
+  --color-brand-light: var(--brand-primary-light);
+  --color-brand-secondary: var(--brand-secondary);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-
-  /* Expose brand vars as Tailwind color utilities */
-  --color-primary: var(--primary);
-  --color-primary-mid: var(--primary-mid);
-  --color-primary-light: var(--primary-light);
-  --color-secondary: var(--secondary);
 }
 
+/* ============================================================
+   BASE
+   ============================================================ */
 body {
   background: var(--background);
   color: var(--foreground);
@@ -35,24 +188,17 @@ body {
 }
 
 ::selection {
-  background: rgba(59, 130, 246, 0.3);
-  color: #fff;
+  background: rgba(3, 2, 19, 0.15);
+  color: var(--foreground);
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+@media (prefers-color-scheme: dark) {
+  ::selection {
+    background: rgba(255, 255, 255, 0.15);
+  }
 }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
+::-webkit-scrollbar        { width: 6px; height: 6px; }
+::-webkit-scrollbar-track  { background: transparent; }
+::-webkit-scrollbar-thumb  { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); opacity: 0.4; }

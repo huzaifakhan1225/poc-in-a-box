@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+import { requireTenant, withTenantCookie } from "@/lib/tenant";
 
 export async function POST(req: NextRequest) {
+  const tenantResult = await requireTenant(req);
+  if ("response" in tenantResult) return tenantResult.response;
+  const { tenant } = tenantResult;
+
   const { email } = await req.json();
 
   if (!email || !email.includes("@")) {
@@ -8,21 +14,19 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    if (process.env.POSTGRES_URL) {
-      const { sql } = await import("@vercel/postgres");
-      await sql`
-        INSERT INTO leads (email) VALUES (${email})
-        ON CONFLICT (email) DO NOTHING
-      `;
-    }
+    await supabase.from("leads").upsert(
+      { tenant_id: tenant.id, email: email.toLowerCase() },
+      { onConflict: "tenant_id,email", ignoreDuplicates: true }
+    );
 
     if (process.env.RESEND_API_KEY) {
       const { Resend } = await import("resend");
       const resend = new Resend(process.env.RESEND_API_KEY);
       const baseUrl = process.env.NEXT_PUBLIC_URL || "http://localhost:3000";
+      const onboardingUrl = `${baseUrl}/onboarding?tenant=${encodeURIComponent(tenant.slug || tenant.id)}`;
 
       await resend.emails.send({
-        from: "COGNNA <onboarding@resend.dev>",
+        from: "COGNNA <noreply@resend.cognna.co>",
         to: email,
         subject: "Welcome to COGNNA — Your Security Sandbox Is Ready",
         html: `
@@ -37,7 +41,7 @@ export async function POST(req: NextRequest) {
             <p style="color: #94a3b8; line-height: 1.6; margin: 0 0 24px;">
               Complete your 60-second profile to unlock a fully personalized AI security operations environment tailored to your industry and role.
             </p>
-            <a href="${baseUrl}/onboarding" style="display: inline-block; background: #2563eb; color: white; padding: 14px 28px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 15px;">
+            <a href="${onboardingUrl}" style="display: inline-block; background: #2563eb; color: white; padding: 14px 28px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 15px;">
               Continue Setup →
             </a>
             <p style="color: #475569; font-size: 13px; margin-top: 32px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.08);">
@@ -48,7 +52,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true });
+    return withTenantCookie(NextResponse.json({ success: true, tenant }), tenant);
   } catch (error) {
     console.error("Signup error:", error);
     return NextResponse.json({ error: "Failed to process signup" }, { status: 500 });
