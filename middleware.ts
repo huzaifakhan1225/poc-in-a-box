@@ -5,8 +5,13 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const token = req.cookies.get(ADMIN_COOKIE)?.value;
 
-  // Protect admin pages (except login and change-password)
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
+  // Protect admin pages (except login, change-password, forgot-password, reset-password)
+  if (
+    pathname.startsWith("/admin") &&
+    pathname !== "/admin/login" &&
+    pathname !== "/admin/forgot-password" &&
+    pathname !== "/admin/reset-password"
+  ) {
     const session = token ? await verifyAdminToken(token) : null;
     if (!session?.tenantId) {
       const res = NextResponse.redirect(new URL("/admin/login", req.url));
@@ -24,7 +29,9 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/api/admin") &&
     pathname !== "/api/admin/login" &&
     pathname !== "/api/admin/seed" &&
-    pathname !== "/api/admin/change-password"
+    pathname !== "/api/admin/change-password" &&
+    pathname !== "/api/admin/forgot-password" &&
+    pathname !== "/api/admin/reset-password"
   ) {
     const session = token ? await verifyAdminToken(token) : null;
     if (!session?.tenantId) {

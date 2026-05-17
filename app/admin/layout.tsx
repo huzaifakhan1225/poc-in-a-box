@@ -15,6 +15,8 @@ import {
   UserCog,
   ScrollText,
   Mail,
+  Workflow,
+  Map,
 } from "lucide-react";
 
 const NAV = [
@@ -40,9 +42,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     fetch("/api/admin/session")
       .then((r) => r.ok ? r.json() : null)
       .then((d) => { if (d?.role) setRole(d.role); });
-  }, []);
+  }, [pathname]);
 
-  if (pathname === "/admin/login" || pathname === "/admin/change-password") return <>{children}</>;
+  if (
+    pathname === "/admin/login" ||
+    pathname === "/admin/change-password" ||
+    pathname === "/admin/forgot-password" ||
+    pathname === "/admin/reset-password"
+  ) return <>{children}</>;
 
   const handleLogout = async () => {
     await fetch("/api/admin/logout", { method: "POST" });
@@ -50,6 +57,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   };
 
   const isOwner = role === "owner";
+  const isAdminOrOwner = role === "owner" || role === "admin";
 
   return (
     <div className="min-h-screen bg-[#080c14] flex">
@@ -82,6 +90,44 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </button>
             );
           })}
+
+          {/* Journeys — admin/owner only */}
+          {isAdminOrOwner && (() => {
+            const active = pathname.startsWith("/admin/journeys");
+            return (
+              <button
+                onClick={() => router.push("/admin/journeys")}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  active
+                    ? "bg-blue-500/15 text-blue-400 border border-blue-500/20"
+                    : "text-slate-500 hover:text-slate-300 hover:bg-white/4"
+                }`}
+              >
+                <Map className="w-4 h-4 shrink-0" />
+                Journeys
+                {active && <ChevronRight className="w-3.5 h-3.5 ml-auto" />}
+              </button>
+            );
+          })()}
+
+          {/* Flow Builder — admin/owner only */}
+          {isAdminOrOwner && (() => {
+            const active = pathname.startsWith("/admin/flow-builder");
+            return (
+              <button
+                onClick={() => router.push("/admin/flow-builder")}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  active
+                    ? "bg-blue-500/15 text-blue-400 border border-blue-500/20"
+                    : "text-slate-500 hover:text-slate-300 hover:bg-white/4"
+                }`}
+              >
+                <Workflow className="w-4 h-4 shrink-0" />
+                Flow Builder
+                {active && <ChevronRight className="w-3.5 h-3.5 ml-auto" />}
+              </button>
+            );
+          })()}
 
           {/* Logs section — owner only */}
           {isOwner && (

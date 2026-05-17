@@ -1,0 +1,4 @@
+ALTER TABLE onboarding_flows
+  ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'draft',
+  ADD COLUMN IF NOT EXISTS description TEXT DEFAULT '',
+  ADD COLUMN IF NOT EXISTS template_type TEXT DEFAULT 'custom';

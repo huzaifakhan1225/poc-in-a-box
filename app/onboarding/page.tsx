@@ -9,6 +9,8 @@ import {
   Target, MessageSquare, Star, Award, Key, Database, Server, Network,
 } from "lucide-react";
 import type { UserJourneyConfig } from "@/lib/config";
+import JourneyRenderer from "./JourneyRenderer";
+import type { FlowStep } from "@/app/admin/flow-builder/components";
 
 // Map icon name strings → Lucide components
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -69,6 +71,12 @@ export default function OnboardingPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [loadingProgress, setLoadingProgress] = useState(0);
+  const [activeAssignment, setActiveAssignment] = useState<{
+    id: string;
+    steps: FlowStep[];
+    journey_name: string;
+    template_type: string;
+  } | null>(null);
 
   const tenantQuery = () => {
     if (typeof window === "undefined") return "";
@@ -80,13 +88,33 @@ export default function OnboardingPage() {
   };
 
   useEffect(() => {
+    const email = typeof window !== "undefined" ? localStorage.getItem("cognna_email") || "" : "";
+    const tenant = typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("tenant") || localStorage.getItem("cognna_tenant") || ""
+      : "";
+
+    const checkJourneyAssignment = email
+      ? fetch(`/api/user/journey?email=${encodeURIComponent(email)}&tenant=${encodeURIComponent(tenant)}`)
+          .then((r) => r.ok ? r.json() : { assignment: null })
+          .catch(() => ({ assignment: null }))
+      : Promise.resolve({ assignment: null });
+
     Promise.all([
       fetch(`/api/onboarding/questions${tenantQuery()}`).then((r) => r.json()),
       fetch(`/api/config${tenantQuery()}`).then((r) => r.json()),
-    ]).then(([qData, cfg]) => {
+      checkJourneyAssignment,
+    ]).then(([qData, cfg, journeyData]) => {
       if (cfg.tenant?.slug && typeof window !== "undefined") {
         localStorage.setItem("cognna_tenant", cfg.tenant.slug);
       }
+
+      // If there's an active journey assignment, render that instead
+      if (journeyData.assignment) {
+        setActiveAssignment(journeyData.assignment);
+        setConfigLoading(false);
+        return;
+      }
+
       setQuestions(qData.questions || []);
       if (cfg.loadingMessages?.length) setLoadingMessages(cfg.loadingMessages);
       if (cfg.userJourney) setJourneyConfig(cfg.userJourney);
@@ -176,7 +204,34 @@ export default function OnboardingPage() {
     }, 180);
   };
 
-  if (configLoading || questions.length === 0) {
+  if (configLoading) {
+    return (
+      <div className="min-h-screen bg-[#080c14] flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (activeAssignment) {
+    const email = typeof window !== "undefined" ? localStorage.getItem("cognna_email") || "" : "";
+    const tenant = typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("tenant") || localStorage.getItem("cognna_tenant") || ""
+      : "";
+    return (
+      <div className="min-h-screen bg-[#080c14]">
+        <JourneyRenderer
+          assignmentId={activeAssignment.id}
+          steps={activeAssignment.steps}
+          email={email}
+          tenantHint={tenant}
+          templateType={activeAssignment.template_type}
+          onComplete={() => router.push(`/dashboard${tenantQuery()}`)}
+        />
+      </div>
+    );
+  }
+
+  if (questions.length === 0) {
     return (
       <div className="min-h-screen bg-[#080c14] flex items-center justify-center">
         <div className="w-6 h-6 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
