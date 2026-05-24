@@ -719,65 +719,22 @@ function AutomationSidebar() {
 
 // ── Tab 5: Compliance Center ───────────────────────────────────────────────────
 
-type RegFilter = "all" | "nca" | "sama" | "cst";
-
-const REG_FILTER_OPTIONS: { id: RegFilter; label: string }[] = [
-  { id: "all",  label: "All Frameworks" },
-  { id: "nca",  label: "NCA · ECC"      },
-  { id: "sama", label: "SAMA · CSF"     },
-  { id: "cst",  label: "CST · CRF"      },
-];
-
 function ComplianceCenterMain() {
-  const [regFilter, setRegFilter] = useState<RegFilter>("all");
-
-  const visibleControls = regFilter === "all"
-    ? CONTROLS
-    : CONTROLS.filter((c) => c.reg.toLowerCase() === regFilter);
+  const visibleControls = CONTROLS;
 
   return (
     <div>
-      {/* Regulator selector bar */}
-      <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
-        {REG_FILTER_OPTIONS.map((opt) => {
-          const active = regFilter === opt.id;
-          return (
-            <button
-              key={opt.id}
-              onClick={() => setRegFilter(opt.id)}
-              style={{
-                padding: "5px 12px", borderRadius: 20, fontSize: 11, fontWeight: active ? 600 : 400,
-                color: active ? "#fff" : "#6b7280",
-                background: active ? "#3d8ef0" : "rgba(255,255,255,0.04)",
-                border: `0.5px solid ${active ? "#3d8ef0" : "rgba(255,255,255,0.12)"}`,
-                cursor: "pointer", transition: "all 0.15s",
-              }}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* KPI score cards */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
-        {[
-          { label: "NCA · ECC",   score: 74, sub: "3 controls mapped", color: "#f97316" },
-          { label: "SAMA · CSF",  score: 81, sub: "4 controls mapped", color: "#1D9E75" },
-          { label: "CST · CRF",   score: 68, sub: "4 controls mapped", color: "#f97316" },
-        ].map((kpi, i) => (
-          <motion.div
-            key={kpi.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.08, duration: 0.3 }}
-            style={{ padding: "12px 14px", borderRadius: 9, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}
-          >
-            <p style={{ fontSize: 9, color: "#6b7280", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.06em" }}>{kpi.label}</p>
-            <p style={{ fontSize: 22, fontWeight: 700, color: kpi.color, lineHeight: 1, marginBottom: 3 }}>{kpi.score}%</p>
-            <p style={{ fontSize: 9, color: "#4b5563" }}>{kpi.sub}</p>
-          </motion.div>
-        ))}
+      {/* KPI score card */}
+      <div style={{ marginBottom: 14 }}>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3 }}
+          style={{ padding: "12px 14px", borderRadius: 9, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}
+        >
+          <p style={{ fontSize: 9, color: "#6b7280", marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.06em" }}>Compliance Gap</p>
+          <p style={{ fontSize: 22, fontWeight: 700, color: "#f97316", lineHeight: 1 }}>26%</p>
+        </motion.div>
       </div>
 
       {/* Overall compliance bar */}
@@ -794,7 +751,7 @@ function ComplianceCenterMain() {
             transition={{ duration: 0.6, ease: "easeOut" }}
           />
         </div>
-        <p style={{ fontSize: 9, color: "#4b5563" }}>Based on 11 mapped controls across NCA · SAMA · CST</p>
+        {/* <p style={{ fontSize: 9, color: "#4b5563" }}>Based on 11 mapped controls across NCA · SAMA · CST</p> */}
       </div>
 
       {/* Controls table */}
@@ -823,9 +780,6 @@ function ComplianceCenterMain() {
               <div style={{ width: 3, alignSelf: "stretch", background: regColor, flexShrink: 0 }} />
 
               <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "9px 10px 9px 4px", minWidth: 0 }}>
-                {/* Regulator badge */}
-                <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 4, color: regColor, background: `${regColor}18`, flexShrink: 0 }}>{ctrl.reg}</span>
-
                 {/* Control ID */}
                 <span style={{ fontSize: 9, fontFamily: "monospace", color: "#4b5563", flexShrink: 0, minWidth: 42 }}>{ctrl.id}</span>
 
@@ -860,7 +814,6 @@ function ComplianceCenterMain() {
 }
 
 function ComplianceCenterSidebar() {
-  const [reportReg, setReportReg]     = useState("All Frameworks");
   const [reportPeriod, setReportPeriod] = useState("Monthly");
   const [generating, setGenerating]   = useState(false);
   const [generated, setGenerated]     = useState(false);
@@ -884,11 +837,6 @@ function ComplianceCenterSidebar() {
       <div style={{ padding: "14px", borderRadius: 9, background: "rgba(59,130,246,0.06)", border: "1px solid rgba(59,130,246,0.18)", marginBottom: 16 }}>
         <p style={{ fontSize: 12, fontWeight: 700, color: "#e5e7eb", marginBottom: 4 }}>Compliance Report</p>
         <p style={{ fontSize: 11, color: "#6b7280", marginBottom: 12 }}>Export for regulatory submission</p>
-
-        <label style={{ fontSize: 9, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", marginBottom: 4 }}>Regulator</label>
-        <select value={reportReg} onChange={(e) => setReportReg(e.target.value)} style={selectStyle}>
-          {["All Frameworks", "NCA", "SAMA", "CST"].map((o) => <option key={o} value={o} style={{ background: "#111827" }}>{o}</option>)}
-        </select>
 
         <label style={{ fontSize: 9, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", marginBottom: 4 }}>Period</label>
         <select value={reportPeriod} onChange={(e) => setReportPeriod(e.target.value)} style={{ ...selectStyle, marginBottom: 12 }}>
@@ -930,13 +878,6 @@ function ComplianceCenterSidebar() {
               <p style={{ fontSize: 11, color: "#d1d5db", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rpt.name}</p>
               <p style={{ fontSize: 9, color: "#4b5563" }}>{rpt.date}</p>
             </div>
-            <div style={{ display: "flex", gap: 3, flexShrink: 0 }}>
-              {rpt.regs.map((r) => (
-                <span key={r} style={{ fontSize: 8, fontWeight: 600, padding: "1px 5px", borderRadius: 3, color: r === "All" ? "#6b7280" : REG_COLOR[r] ?? "#6b7280", background: r === "All" ? "rgba(255,255,255,0.06)" : `${REG_COLOR[r] ?? "#6b7280"}18` }}>
-                  {r}
-                </span>
-              ))}
-            </div>
             <button style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: "#374151" }}
               onMouseEnter={(e) => { e.currentTarget.style.color = "#9ca3af"; }}
               onMouseLeave={(e) => { e.currentTarget.style.color = "#374151"; }}>
@@ -955,8 +896,7 @@ function ComplianceCenterSidebar() {
           <span style={{ width: 7, height: 7, borderRadius: "50%", background: dl.dot, flexShrink: 0 }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 2 }}>
-              <span style={{ fontSize: 10, fontWeight: 600, color: REG_COLOR[dl.reg] ?? "#9ca3af" }}>{dl.reg}</span>
-              <span style={{ fontSize: 10, color: "#6b7280" }}>· {dl.type}</span>
+              <span style={{ fontSize: 10, color: "#6b7280" }}>{dl.type}</span>
             </div>
             <p style={{ fontSize: 9, color: "#4b5563" }}>Due: {dl.due}</p>
           </div>
@@ -2167,13 +2107,12 @@ function ReportsSidebar({ userEmail }: { userEmail: string }) {
 type TabId = "threat" | "discover" | "executive" | "automation" | "compliance" | "reports";
 
 const TABS: { id: TabId; emoji?: string; Icon?: React.ComponentType<{ style?: React.CSSProperties }>; label: string }[] = [
+  { id: "reports",     Icon: FileText,    label: "Overview"          },
   { id: "threat",      emoji: "🛡️",       label: "Threat Center"     },
   { id: "discover",    emoji: "📡",       label: "Assets Center"      },
   { id: "executive",   emoji: "📊",       label: "Executive View"    },
   { id: "automation",  emoji: "🤖",       label: "Automation"        },
-  
   { id: "compliance",  Icon: ShieldCheck, label: "Compliance Center" },
-  { id: "reports",     Icon: FileText,    label: "Reports"           },
 ];
 
 const REPORT_KEYS = ["exec", "timeline", "mitre", "actions"] as const;
