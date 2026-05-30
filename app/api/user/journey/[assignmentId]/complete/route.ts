@@ -69,5 +69,16 @@ export async function POST(
     .limit(1)
     .single();
 
+  if (!nextAssignment) {
+    const { error: leadUpdateError } = await supabase
+      .from("leads")
+      .update({ completed_at: now })
+      .eq("id", lead.id);
+
+    if (leadUpdateError) {
+      return NextResponse.json({ error: leadUpdateError.message }, { status: 500 });
+    }
+  }
+
   return NextResponse.json({ success: true, nextAssignment: nextAssignment ?? null });
 }

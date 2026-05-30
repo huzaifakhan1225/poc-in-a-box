@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Monitor, Users, AlertTriangle, Clock, ChevronRight, Check, X, ShieldCheck, Download, FileText, Calendar } from "lucide-react";
+import { Monitor, Users, AlertTriangle, Clock, ChevronRight, Check, X, ShieldCheck, Download, FileText, Calendar, LogOut } from "lucide-react";
 import type { ReportType as RPT } from "@/lib/report-pdf";
 
 interface Stage6Props {
@@ -10,6 +11,8 @@ interface Stage6Props {
   industry: string;
   orgName?: string;
   userEmail?: string;
+  assetCount?: number;
+  assets?: string[];
 }
 
 function getInitials(title: string): string {
@@ -155,17 +158,17 @@ const LOG_COLOR: Record<string, string> = {
 // ── Compliance data ────────────────────────────────────────────────────────────
 
 const CONTROLS = [
-  { reg: "NCA",  id: "2.1",     name: "Asset Management",                                 source: "Endpoints Monitoring", score: 71, status: "Partial"   },
-  { reg: "NCA",  id: "2.12",    name: "Cybersecurity Event Logs & Monitoring Management", source: "Threat Detections",    score: 78, status: "Partial"   },
-  { reg: "NCA",  id: "2.13",    name: "Cybersecurity Incident & Threat Management",       source: "Case Management",      score: 74, status: "Partial"   },
-  { reg: "SAMA", id: "3.3.3",   name: "Asset Management",                                 source: "Endpoints Monitoring", score: 85, status: "Compliant" },
-  { reg: "SAMA", id: "3.3.14",  name: "Cyber Security Event Management",                  source: "Threat Detections",    score: 82, status: "Compliant" },
-  { reg: "SAMA", id: "3.3.15",  name: "Cyber Security Incident Management",               source: "Case Management",      score: 79, status: "Partial"   },
-  { reg: "SAMA", id: "3.3.16",  name: "Threat Management",                                source: "Threat Intelligence",  score: 80, status: "Compliant" },
-  { reg: "CST",  id: "2.1/2.2", name: "Asset Management",                                 source: "Endpoints Monitoring", score: 65, status: "Partial"   },
-  { reg: "CST",  id: "4.8",     name: "Logging & Monitoring",                             source: "Threat Detections",    score: 70, status: "Partial"   },
-  { reg: "CST",  id: "4.9",     name: "Incident Management",                              source: "Case Management",      score: 68, status: "Partial"   },
-  { reg: "CST",  id: "4.10",    name: "Malware Handling",                                 source: "Threat Intelligence",  score: 66, status: "Partial"   },
+  { reg: "NCA",  id: "2.1",     name: "Asset Management",                                 category: "Asset Management",          source: "Endpoints Monitoring", score: 71, status: "Partial"   },
+  { reg: "NCA",  id: "2.12",    name: "Cybersecurity Event Logs & Monitoring Management", category: "Event Logging & Monitoring", source: "Threat Detections",    score: 78, status: "Partial"   },
+  { reg: "NCA",  id: "2.13",    name: "Cybersecurity Incident & Threat Management",       category: "Incident Management",        source: "Case Management",      score: 74, status: "Partial"   },
+  { reg: "SAMA", id: "3.3.3",   name: "Asset Management",                                 category: "Asset Management",          source: "Endpoints Monitoring", score: 85, status: "Compliant" },
+  { reg: "SAMA", id: "3.3.14",  name: "Cyber Security Event Management",                  category: "Event Logging & Monitoring", source: "Threat Detections",    score: 82, status: "Compliant" },
+  { reg: "SAMA", id: "3.3.15",  name: "Cyber Security Incident Management",               category: "Incident Management",        source: "Case Management",      score: 79, status: "Partial"   },
+  { reg: "SAMA", id: "3.3.16",  name: "Threat Management",                                category: "Threat Management",         source: "Threat Intelligence",  score: 80, status: "Compliant" },
+  { reg: "CST",  id: "2.1/2.2", name: "Asset Management",                                 category: "Asset Management",          source: "Endpoints Monitoring", score: 65, status: "Partial"   },
+  { reg: "CST",  id: "4.8",     name: "Logging & Monitoring",                             category: "Event Logging & Monitoring", source: "Threat Detections",    score: 70, status: "Partial"   },
+  { reg: "CST",  id: "4.9",     name: "Incident Management",                              category: "Incident Management",        source: "Case Management",      score: 68, status: "Partial"   },
+  { reg: "CST",  id: "4.10",    name: "Malware Handling",                                 category: "Threat Management",         source: "Threat Intelligence",  score: 66, status: "Partial"   },
 ];
 
 const REG_COLOR: Record<string, string> = { NCA: "#3d8ef0", SAMA: "#9b7bff", CST: "#00c9e8" };
@@ -224,7 +227,8 @@ function Divider() {
 
 // ── Tab 1: Threat Center ───────────────────────────────────────────────────────
 
-function ThreatCenterMain({ selected, setSelected }: { selected: number; setSelected: (i: number) => void }) {
+function ThreatCenterMain({ selected, setSelected, incidents: incidentsProp }: { selected: number; setSelected: (i: number) => void; incidents?: typeof INCIDENTS }) {
+  const incidents = incidentsProp ?? INCIDENTS;
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
@@ -238,7 +242,7 @@ function ThreatCenterMain({ selected, setSelected }: { selected: number; setSele
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 24 }}>
-        {INCIDENTS.map((inc, i) => {
+        {incidents.map((inc, i) => {
           const sev = SEV_STYLE[inc.severity] ?? SEV_STYLE.LOW;
           const sta = STATUS_STYLE[inc.status] ?? STATUS_STYLE.New;
           const isSel = selected === i;
@@ -545,12 +549,13 @@ function LogDiscoverMain() {
   );
 }
 
-function LogDiscoverSidebar() {
+function LogDiscoverSidebar({ cveList: cveListProp }: { cveList?: typeof CVE_LIST }) {
+  const cveList = cveListProp ?? CVE_LIST;
   return (
     <div>
       <SectionLabel title="Top Vulnerabilities" />
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
-        {CVE_LIST.map((cve) => (
+        {cveList.map((cve) => (
           <div key={cve.cve} style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
               <span style={{ fontSize: 9, fontWeight: 700, padding: "1px 6px", borderRadius: 4, color: cve.color, background: cve.bg }}>{cve.badge}</span>
@@ -754,61 +759,68 @@ function ComplianceCenterMain() {
         {/* <p style={{ fontSize: 9, color: "#4b5563" }}>Based on 11 mapped controls across NCA · SAMA · CST</p> */}
       </div>
 
-      {/* Controls table */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-        <SectionLabel title="Mapped Controls" />
-        <span style={{ fontSize: 10, color: "#4b5563", marginBottom: 10 }}>Showing {visibleControls.length} controls</span>
-      </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        {visibleControls.map((ctrl, i) => {
-          const regColor = REG_COLOR[ctrl.reg] ?? "#6b7280";
-          const statusSt = COMPLIANCE_STATUS_STYLE[ctrl.status] ?? COMPLIANCE_STATUS_STYLE.Partial;
-          const srcSt    = SOURCE_STYLE[ctrl.source] ?? { color: "#9ca3af", bg: "rgba(255,255,255,0.06)" };
-          return (
-            <motion.div
-              key={`${ctrl.reg}-${ctrl.id}`}
-              initial={{ opacity: 0, x: -6 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.03, duration: 0.25 }}
-              style={{
-                display: "flex", alignItems: "center", gap: 10,
-                background: "rgba(255,255,255,0.015)", borderRadius: 7,
-                border: "1px solid rgba(255,255,255,0.06)", overflow: "hidden",
-              }}
-            >
-              {/* Accent bar */}
-              <div style={{ width: 3, alignSelf: "stretch", background: regColor, flexShrink: 0 }} />
-
-              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, padding: "9px 10px 9px 4px", minWidth: 0 }}>
-                {/* Control ID */}
-                <span style={{ fontSize: 9, fontFamily: "monospace", color: "#4b5563", flexShrink: 0, minWidth: 42 }}>{ctrl.id}</span>
-
-                {/* Control name */}
-                <span style={{ fontSize: 11, color: "#d1d5db", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ctrl.name}</span>
-
-                {/* Data source pill */}
-                <span style={{ fontSize: 9, fontWeight: 500, padding: "1px 7px", borderRadius: 10, color: srcSt.color, background: srcSt.bg, flexShrink: 0, whiteSpace: "nowrap" }}>{ctrl.source}</span>
-
-                {/* Score bar + % */}
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, width: 90 }}>
-                  <div style={{ flex: 1, height: 4, background: "#1f2937", borderRadius: 2, overflow: "hidden" }}>
-                    <motion.div
-                      style={{ height: "100%", background: ctrl.score >= 80 ? "#1D9E75" : "#f97316", borderRadius: 2 }}
-                      initial={{ width: "0%" }}
-                      animate={{ width: `${ctrl.score}%` }}
-                      transition={{ duration: 0.4, ease: "easeOut", delay: i * 0.04 }}
-                    />
-                  </div>
-                  <span style={{ fontSize: 10, fontWeight: 600, color: ctrl.score >= 80 ? "#1D9E75" : "#f97316", minWidth: 28, textAlign: "right" }}>{ctrl.score}%</span>
-                </div>
-
-                {/* Status badge */}
-                <span style={{ fontSize: 9, fontWeight: 600, padding: "2px 7px", borderRadius: 4, color: statusSt.color, background: statusSt.bg, flexShrink: 0 }}>{ctrl.status}</span>
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
+      {/* Controls table — one row per control category */}
+      {(() => {
+        // Deduplicate by category: average scores across frameworks
+        const categoryOrder: string[] = [];
+        const byCategory: Record<string, typeof CONTROLS> = {};
+        for (const ctrl of visibleControls) {
+          if (!byCategory[ctrl.category]) {
+            categoryOrder.push(ctrl.category);
+            byCategory[ctrl.category] = [];
+          }
+          byCategory[ctrl.category].push(ctrl);
+        }
+        const deduped = categoryOrder.map((cat) => {
+          const group = byCategory[cat];
+          const avgScore = Math.round(group.reduce((s, c) => s + c.score, 0) / group.length);
+          const status = avgScore >= 80 ? "Compliant" : "Partial";
+          return { category: cat, source: group[0].source, score: avgScore, status };
+        });
+        return (
+          <div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+              <SectionLabel title="Mapped Controls" />
+              <span style={{ fontSize: 10, color: "#4b5563" }}>Showing {deduped.length} controls</span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {deduped.map((ctrl, idx) => {
+                const statusSt = COMPLIANCE_STATUS_STYLE[ctrl.status] ?? COMPLIANCE_STATUS_STYLE.Partial;
+                const srcSt    = SOURCE_STYLE[ctrl.source] ?? { color: "#9ca3af", bg: "rgba(255,255,255,0.06)" };
+                const barColor = ctrl.score >= 80 ? "#1D9E75" : "#f97316";
+                return (
+                  <motion.div
+                    key={ctrl.category}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.05, duration: 0.25 }}
+                    style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.015)", borderRadius: 7, border: "1px solid rgba(255,255,255,0.06)", padding: "10px 12px" }}
+                  >
+                    {/* Control name */}
+                    <span style={{ fontSize: 11, color: "#d1d5db", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{ctrl.category}</span>
+                    {/* Data source */}
+                    <span style={{ fontSize: 9, fontWeight: 500, padding: "1px 7px", borderRadius: 10, color: srcSt.color, background: srcSt.bg, flexShrink: 0, whiteSpace: "nowrap" }}>{ctrl.source}</span>
+                    {/* Score bar */}
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, width: 90 }}>
+                      <div style={{ flex: 1, height: 4, background: "#1f2937", borderRadius: 2, overflow: "hidden" }}>
+                        <motion.div
+                          style={{ height: "100%", background: barColor, borderRadius: 2 }}
+                          initial={{ width: "0%" }}
+                          animate={{ width: `${ctrl.score}%` }}
+                          transition={{ duration: 0.4, ease: "easeOut", delay: idx * 0.06 }}
+                        />
+                      </div>
+                      <span style={{ fontSize: 10, fontWeight: 600, color: barColor, minWidth: 28, textAlign: "right" }}>{ctrl.score}%</span>
+                    </div>
+                    {/* Status */}
+                    <span style={{ fontSize: 9, fontWeight: 600, padding: "2px 7px", borderRadius: 4, color: statusSt.color, background: statusSt.bg, flexShrink: 0 }}>{ctrl.status}</span>
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -1786,7 +1798,7 @@ function EndpointMonitoringCharts() {
 }
 
 function ReportCard({ card, index }: { card: (typeof REPORT_CARDS)[0]; index: number }) {
-  const [expanded, setExpanded] = React.useState(true);
+  const [expanded, setExpanded] = React.useState(index === 0);
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -2122,8 +2134,9 @@ const REPORT_LABELS: Record<ReportKey, string> = {
   mitre: "MITRE ATT&CK mapping", actions: "Containment actions",
 };
 
-export default function Stage6Dashboard({ title, industry, orgName, userEmail = "" }: Stage6Props) {
-  const [activeTab, setActiveTab]   = useState<TabId>("threat");
+export default function Stage6Dashboard({ title, industry, orgName, userEmail = "", assetCount, assets = [] }: Stage6Props) {
+  const router = useRouter();
+  const [activeTab, setActiveTab]   = useState<TabId>("reports");
   const [selectedInc, setSelectedInc] = useState(0);
   const [showModal, setShowModal]   = useState(false);
   const [modalSent, setModalSent]   = useState(false);
@@ -2132,6 +2145,53 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
 
   const initials = getInitials(title);
   const socTitle = orgName?.trim() ? `${orgName.trim()} Security Operations Center` : "Your Security Operations Center";
+
+  const handleLogout = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("cognna_email");
+      localStorage.removeItem("cognna_profile");
+      localStorage.removeItem("cognna_tenant");
+    }
+    router.replace("/");
+  };
+
+  const hasWindows = assets.includes("windows");
+  const hasLinux   = assets.includes("linux");
+  const hasAWS     = assets.includes("aws");
+  const hasAzure   = assets.includes("azure");
+  const hasAD      = assets.some(id => ["ad", "dc"].includes(id));
+  const hasSaaS    = assets.includes("saas");
+  const primaryAsset = hasWindows ? "DESKTOP-SRV03" : hasLinux ? "linux-srv-02" : hasAWS ? "AWS EC2 i-04f" : hasAzure ? "azure-vm-prod-01" : hasAD ? "DC-PROD-01" : "DESKTOP-SRV03";
+  const cloudService = hasAWS ? "AWS S3" : hasAzure ? "Azure Blob" : "cloud storage";
+
+  const incidents = [
+    { severity: "CRITICAL", status: "Investigating", time: "8 min ago",  name: `Ransomware Containment — ${primaryAsset}`,   mitre: ["T1566","T1059","T1021","T1071","T1537"], desc: "Lateral movement confirmed" },
+    ...(hasAD ? [{ severity: "HIGH",     status: "Triaged",       time: "55 min ago", name: "Credential Theft Campaign — Brute Force",        mitre: ["T1021"],                                desc: "Valid Accounts · Entra ID · 3 accounts compromised" }] : []),
+    { severity: "MEDIUM",   status: "Contained",    time: "4 hr ago",   name: `C2 Beacon Activity — Outbound 185.x.x.x`,       mitre: ["T1071","T1537"],                                desc: "Data Staging" },
+    ...(hasSaaS ? [{ severity: "LOW", status: "New", time: "Just now", name: "Shadow IT — 12 Unauthorized SaaS Applications", mitre: ["T1102"], desc: "Risk exposure $2.3M" }] : []),
+  ];
+
+  const endpointCount = (hasWindows ? 128 : 0) + (assets.includes("mac") ? 84 : 0);
+  const terminalLines = [
+    ...(hasWindows || assets.includes("mac") ? [{ time: "00:04:12", level: "CONNECTED", text: `CrowdStrike Falcon — ${endpointCount || 128} endpoints` }] : []),
+    ...(hasWindows || hasAzure ? [{ time: "00:04:13", level: "CONNECTED", text: `Microsoft Sentinel — ${hasWindows ? 84 : 23} endpoints` }] : []),
+    ...(hasAWS   ? [{ time: "00:04:14", level: "CONNECTED", text: "AWS SecurityHub — 47 assets" }] : []),
+    ...(hasAD    ? [{ time: "00:04:14", level: "CONNECTED", text: "Entra ID — 847 identities" }] : []),
+    ...(hasAzure ? [{ time: "00:04:15", level: "SCANNING",  text: "Azure Defender — 23 cloud assets" }] : []),
+    ...(hasSaaS  ? [{ time: "00:04:16", level: "WARNING",   text: "Shadow IT — 12 unauthorized SaaS apps detected" }] : []),
+    ...(hasAD    ? [{ time: "00:04:17", level: "STALE",     text: "Identity — 4 stale accounts flagged" }] : []),
+    { time: "00:04:18", level: "COMPLETE", text: `DiscoverAgent — ${assetCount && assetCount > 0 ? assetCount.toLocaleString() : "328"} assets indexed, coverage 94%` },
+  ];
+
+  const cveList = [
+    { cve: "CVE-2024-1234", type: "RCE",             host: primaryAsset,  badge: "CRITICAL", color: "#E24B4A", bg: "#2d1212", status: "Patched" },
+    { cve: "CVE-2024-0892", type: "Priv Escalation", host: "7 hosts",     badge: "HIGH",     color: "#BA7517", bg: "#2a1d0a", status: ""        },
+    { cve: "CVE-2023-4567", type: "Info Disclosure",  host: "14 hosts",    badge: "MEDIUM",   color: "#378ADD", bg: "#0e1e30", status: ""        },
+  ];
+
+  void cloudService;
+  void terminalLines;
 
   return (
     <motion.div
@@ -2163,6 +2223,35 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
             <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#f97316", animation: "agentPulse 1.4s ease-in-out infinite" }} />
             <span style={{ fontSize: 10, fontWeight: 700, color: "#f97316", letterSpacing: "0.08em" }}>HIGH RISK</span>
           </div>
+          <button
+            onClick={handleLogout}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "7px 10px",
+              borderRadius: 8,
+              background: "rgba(255,255,255,0.04)",
+              border: "1px solid rgba(255,255,255,0.1)",
+              color: "#d1d5db",
+              fontSize: 12,
+              cursor: "pointer",
+              transition: "background 0.12s, border-color 0.12s, color 0.12s",
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = "rgba(255,255,255,0.08)";
+              e.currentTarget.style.borderColor = "rgba(255,255,255,0.18)";
+              e.currentTarget.style.color = "#fff";
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = "rgba(255,255,255,0.04)";
+              e.currentTarget.style.borderColor = "rgba(255,255,255,0.1)";
+              e.currentTarget.style.color = "#d1d5db";
+            }}
+          >
+            <LogOut style={{ width: 14, height: 14 }} />
+            Logout
+          </button>
           <div style={{ width: 30, height: 30, borderRadius: "50%", background: "linear-gradient(135deg, #3b82f6, #7c3aed)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: "#fff" }}>
             {initials}
           </div>
@@ -2185,7 +2274,7 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
       {/* KPI ROW */}
       <div style={{ height: 88, flexShrink: 0, borderBottom: "1px solid rgba(255,255,255,0.06)", display: "flex" }}>
         {([
-          { Icon: Monitor,       ib: "rgba(59,130,246,0.12)",  ic: "#3b82f6", label: "Endpoints",     value: "328",    vc: "#e5e7eb", sub: "8 sources connected",     sc: "#1D9E75" },
+          { Icon: Monitor,       ib: "rgba(59,130,246,0.12)",  ic: "#3b82f6", label: "Assets",        value: assetCount ? assetCount.toLocaleString() : "328", vc: "#e5e7eb", sub: "8 sources connected", sc: "#1D9E75" },
           { Icon: Users,         ib: "rgba(139,92,246,0.12)",  ic: "#8b5cf6", label: "Users",         value: "847",    vc: "#e5e7eb", sub: "23 privileged · 4 stale", sc: "#f97316" },
           { Icon: AlertTriangle, ib: "rgba(249,115,22,0.12)",  ic: "#f97316", label: "Active Alerts", value: "7",      vc: "#f97316", sub: "Confirmed threats",        sc: "#E24B4A" },
           { Icon: Clock,         ib: "rgba(29,158,117,0.12)",  ic: "#1D9E75", label: "MTTR",          value: "4m 12s", vc: "#1D9E75", sub: "↓ 81% vs baseline",       sc: "#1D9E75" },
@@ -2229,7 +2318,7 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
         <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px" }}>
           <AnimatePresence mode="wait">
             <motion.div key={activeTab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-              {activeTab === "threat"      && <ThreatCenterMain selected={selectedInc} setSelected={setSelectedInc} />}
+              {activeTab === "threat"      && <ThreatCenterMain selected={selectedInc} setSelected={setSelectedInc} incidents={incidents} />}
               {activeTab === "discover"    && <LogDiscoverMain />}
               {activeTab === "executive"   && <ExecutiveMain />}
               {activeTab === "automation"  && <AutomationMain />}
@@ -2242,7 +2331,7 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
           <AnimatePresence mode="wait">
             <motion.div key={`${activeTab}-sb`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
               {activeTab === "threat"      && <ThreatCenterSidebar />}
-              {activeTab === "discover"    && <LogDiscoverSidebar />}
+              {activeTab === "discover"    && <LogDiscoverSidebar cveList={cveList} />}
               {activeTab === "executive"   && <ExecutiveSidebar />}
               {activeTab === "automation"  && <AutomationSidebar />}
               {activeTab === "compliance"  && <ComplianceCenterSidebar />}

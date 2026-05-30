@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Shield, Check, ChevronRight, AlertTriangle, ArrowRight,
@@ -14,7 +14,54 @@ interface Props {
   assignmentId: string;
   email: string;
   isPreview?: boolean;
-  onComplete: () => void;
+  progress?: JourneyProgress[];
+}
+
+interface JourneyProgress {
+  step_index: number;
+  field_id: string;
+  value: unknown;
+  updated_at?: string;
+}
+
+interface AnswersState {
+  industry: string;
+  orgSize: string;
+  title: string;
+  mainGoal: string[];
+}
+
+interface AmplitudeProgressValue {
+  stageIndex?: number;
+  answers?: Partial<AnswersState>;
+  selectedAssets?: string[];
+  showDebrief?: boolean;
+}
+
+const AMPLITUDE_PROGRESS_FIELD = "amplitude_progress";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readAmplitudeProgress(progress: JourneyProgress[] = []): AmplitudeProgressValue | null {
+  const saved = progress.find((entry) => entry.field_id === AMPLITUDE_PROGRESS_FIELD);
+  if (!saved || !isRecord(saved.value)) return null;
+  return saved.value as AmplitudeProgressValue;
+}
+
+function normalizeAnswers(saved?: Partial<AnswersState>): AnswersState {
+  return {
+    industry: typeof saved?.industry === "string" ? saved.industry : "",
+    orgSize: typeof saved?.orgSize === "string" ? saved.orgSize : "",
+    title: typeof saved?.title === "string" ? saved.title : "",
+    mainGoal: Array.isArray(saved?.mainGoal) ? saved.mainGoal.filter((v): v is string => typeof v === "string") : [],
+  };
+}
+
+function normalizeStageIndex(stageIndex: unknown): number {
+  if (typeof stageIndex !== "number" || !Number.isInteger(stageIndex)) return -2;
+  return Math.min(Math.max(stageIndex, -1), 5);
 }
 
 const STAGES = [
@@ -1217,23 +1264,51 @@ function Stage2({
 
 // ── Stage 3: Analyze Events & Logs ──────────────────────────────────────────
 
-const LOG_LINES = [
-  "[DETECT] Windows authentication logs received — 328 endpoints reporting",
-  "[DETECT] Microsoft Defender for Endpoint telemetry ingested",
-  "[DETECT] DNS anomalies detected — 3 suspicious queries flagged",
-  "[DETECT] Cloud API anomaly — unusual AWS S3 access pattern",
-  "[DETECT] Email threat detected — phishing payload in attachment (SHA-256 matched)",
-  "[DETECT] Threat intelligence matched — 2 IOCs against global feeds",
-  "[DETECT] Correlating suspicious behavior across 4 attack vectors…",
-  "[DETECT] Behavioral baseline computed — 7 deviations scored CRITICAL",
-];
+function buildLogLines(selected: string[]): string[] {
+  const endpointCount = (selected.includes("windows") ? 328 : 0) + (selected.includes("mac") ? 47 : 0);
+  const hasLinux  = selected.includes("linux");
+  const hasDNS    = selected.includes("dns");
+  const hasCloud  = selected.some(id => ["aws", "azure"].includes(id));
+  const hasAD     = selected.some(id => ["ad", "dc"].includes(id));
+  const hasSaaS   = selected.includes("saas");
 
-const METRICS_CONFIG = [
-  { label: "Events Collected",   target: 12847 },
-  { label: "Logs Correlated",    target: 3291  },
-  { label: "Threats Identified", target: 7     },
-  { label: "Assets Reporting",   target: 328   },
-];
+  const lines: string[] = [];
+
+  if (endpointCount > 0)
+    lines.push(`[DETECT] Windows authentication logs received — ${endpointCount} endpoints reporting`);
+  else if (hasLinux)
+    lines.push(`[DETECT] Linux server syslog ingested — 14 servers reporting`);
+  else
+    lines.push(`[DETECT] Network traffic baseline established — activity monitoring active`);
+
+  if (selected.includes("windows"))
+    lines.push(`[DETECT] Microsoft Defender for Endpoint telemetry ingested`);
+  else if (hasLinux)
+    lines.push(`[DETECT] Linux file integrity monitoring alerts ingested`);
+  else
+    lines.push(`[DETECT] Firewall event stream connected — 412 rules active`);
+
+  if (hasDNS)
+    lines.push(`[DETECT] DNS anomalies detected — 3 suspicious queries flagged`);
+  else
+    lines.push(`[DETECT] Network layer anomaly — lateral movement pattern detected`);
+
+  if (hasCloud)
+    lines.push(`[DETECT] Cloud API anomaly — unusual ${selected.includes("aws") ? "AWS S3" : "Azure VM"} access pattern`);
+  else if (hasAD)
+    lines.push(`[DETECT] Active Directory anomaly — privileged account access pattern flagged`);
+  else if (hasSaaS)
+    lines.push(`[DETECT] Shadow IT risk — unauthorized SaaS data transfer detected`);
+  else
+    lines.push(`[DETECT] Identity correlation — 47 failed authentication attempts`);
+
+  lines.push(`[DETECT] Email threat detected — phishing payload in attachment (SHA-256 matched)`);
+  lines.push(`[DETECT] Threat intelligence matched — 2 IOCs against global feeds`);
+  lines.push(`[DETECT] Correlating suspicious behavior across ${Math.min(selected.length + 1, 4)} attack vectors…`);
+  lines.push(`[DETECT] Behavioral baseline computed — 7 deviations scored CRITICAL`);
+
+  return lines;
+}
 
 const DETECTION_LAYERS = [
   { label: "Behavioral analysis",   pct: 73, count: "2,847 events",       delay: 0    },
@@ -1597,7 +1672,17 @@ function DetectPanel({
   );
 }
 
-function Stage3({ onNext }: { onNext: () => void }) {
+function Stage3({ session, onNext }: { session: SessionConfig; onNext: () => void }) {
+  const logLines      = buildLogLines(session.assets);
+  const assetCount    = session.assetCount;
+  const eventTimeline = buildEventTimeline(session);
+  const metricsConfig = [
+    { label: "Events Collected",   target: 12847      },
+    { label: "Logs Correlated",    target: 3291       },
+    { label: "Threats Identified", target: 7          },
+    { label: "Assets Reporting",   target: assetCount },
+  ];
+
   const [lines, setLines]               = useState<string[]>([]);
   const [showMetrics, setShowMetrics]   = useState(false);
   const [showTimeline, setShowTimeline] = useState(false);
@@ -1606,10 +1691,10 @@ function Stage3({ onNext }: { onNext: () => void }) {
   useEffect(() => {
     let i = 0;
     const id = setInterval(() => {
-      if (i < LOG_LINES.length) {
-        setLines((prev) => [...prev, LOG_LINES[i]]);
+      if (i < logLines.length) {
+        setLines((prev) => [...prev, logLines[i]]);
         if (i === 4) setShowMetrics(true);
-        if (i === 7) {
+        if (i === logLines.length - 1) {
           setTimeout(() => setShowPassingLine(true), 300);
           setTimeout(() => setShowTimeline(true), 600);
         }
@@ -1619,6 +1704,7 @@ function Stage3({ onNext }: { onNext: () => void }) {
       }
     }, 600);
     return () => clearInterval(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const ctaReady = lines.length >= 5;
@@ -1637,7 +1723,7 @@ function Stage3({ onNext }: { onNext: () => void }) {
               {line}
             </motion.p>
           ))}
-          {lines.length < LOG_LINES.length && <span className="text-green-500/50 animate-pulse">▮</span>}
+          {lines.length < logLines.length && <span className="text-green-500/50 animate-pulse">▮</span>}
         </div>
 
         {/* Detect agent passing line */}
@@ -1658,7 +1744,7 @@ function Stage3({ onNext }: { onNext: () => void }) {
         <AnimatePresence>
           {showMetrics && (
             <motion.div key="metrics" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-2 gap-3 mt-6">
-              {METRICS_CONFIG.map((m, i) => (
+              {metricsConfig.map((m, i) => (
                 <motion.div key={m.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}>
                   <MetricCard label={m.label} target={m.target} start={showMetrics} />
                 </motion.div>
@@ -1673,7 +1759,7 @@ function Stage3({ onNext }: { onNext: () => void }) {
             <motion.div key="timeline" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mt-4 rounded-xl bg-white/3 border border-white/8 overflow-hidden">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 pt-3 pb-2">Live Event Feed</p>
               <div className="divide-y divide-white/5">
-                {EVENT_TIMELINE.map((ev, i) => (
+                {eventTimeline.map((ev, i) => (
                   <motion.div
                     key={i}
                     initial={{ opacity: 0, x: -8 }}
@@ -1746,6 +1832,143 @@ const THREAT_CLUSTERS = [
   { id: "CLU-003", label: "Data Staging",              alerts: 1, assets: ["AWS S3"],                      severity: "HIGH"     },
 ];
 
+function computeAssetReportingCount(selected: string[]): number {
+  if (selected.length === 0) return 328;
+  return ASSET_ROWS.reduce((sum, row) => {
+    const active = row.ids.filter(id => selected.includes(id));
+    return sum + active.reduce((s, id) => s + (row.totals[id] ?? 0), 0);
+  }, 0);
+}
+
+// ── Session config: derives personalised data from Stage 1 + Stage 2 inputs ──
+
+interface SessionConfig {
+  industry: string;
+  orgSize: string;
+  title: string;
+  mainGoal: string[];
+  assets: string[];
+  primaryAsset: string;
+  cloudService: string;
+  hasCloud: boolean;
+  hasEndpoint: boolean;
+  hasLinux: boolean;
+  hasAD: boolean;
+  hasDNS: boolean;
+  hasSaaS: boolean;
+  hasFirewall: boolean;
+  assetCount: number;
+}
+
+function buildSessionConfig(
+  answers: { industry: string; orgSize: string; title: string; mainGoal: string[] },
+  selectedAssets: string[]
+): SessionConfig {
+  const hasWindows  = selectedAssets.includes("windows");
+  const hasLinux    = selectedAssets.includes("linux");
+  const hasAWS      = selectedAssets.includes("aws");
+  const hasAzure    = selectedAssets.includes("azure");
+  const hasCloud    = hasAWS || hasAzure;
+  const hasAD       = selectedAssets.some(id => ["ad", "dc"].includes(id));
+  const hasDNS      = selectedAssets.includes("dns");
+  const hasSaaS     = selectedAssets.includes("saas");
+  const hasFirewall = selectedAssets.includes("firewall");
+  const hasEndpoint = hasWindows || selectedAssets.includes("mac") || hasLinux;
+
+  const primaryAsset = hasWindows ? "DESKTOP-SRV03"
+    : hasLinux  ? "linux-srv-02"
+    : hasAWS    ? "AWS EC2 i-04f"
+    : hasAzure  ? "azure-vm-prod-01"
+    : hasAD     ? "DC-PROD-01"
+    : "INTERNAL-HOST";
+
+  const cloudService = hasAWS ? "AWS S3" : hasAzure ? "Azure Blob" : "cloud storage";
+
+  return {
+    industry: answers.industry,
+    orgSize:  answers.orgSize,
+    title:    answers.title,
+    mainGoal: answers.mainGoal,
+    assets:   selectedAssets,
+    primaryAsset,
+    cloudService,
+    hasCloud,
+    hasEndpoint,
+    hasLinux,
+    hasAD,
+    hasDNS,
+    hasSaaS,
+    hasFirewall,
+    assetCount: computeAssetReportingCount(selectedAssets),
+  };
+}
+
+function buildEventTimeline(session: SessionConfig) {
+  const { primaryAsset, cloudService, hasDNS, hasFirewall, hasAD } = session;
+  return [
+    {
+      ago: "1 min ago",
+      text: hasDNS ? `DNS anomaly detected on ${primaryAsset}` : `Network scan detected from ${primaryAsset}`,
+      vector: "Network",
+    },
+    {
+      ago: "3 min ago",
+      text: hasAD ? "Auth spike — 47 failed logins from 10.0.0.88" : "Brute force — 47 failed authentication requests",
+      vector: "Identity",
+    },
+    {
+      ago: "5 min ago",
+      text: hasFirewall ? "Firewall blocked outbound to 185.x.x.x (C2 beacon)" : "Outbound C2 beacon detected — 185.x.x.x",
+      vector: "Network",
+    },
+    {
+      ago: "7 min ago",
+      text: `${cloudService} exfil attempt — 2.3 GB unusual egress`,
+      vector: "Cloud",
+    },
+    {
+      ago: "9 min ago",
+      text: "Phishing email bypassed filter — malicious link opened",
+      vector: "Email",
+    },
+    {
+      ago: "12 min ago",
+      text: `Lateral movement detected — 3 hops across subnet from ${primaryAsset}`,
+      vector: "Endpoint",
+    },
+  ];
+}
+
+function buildAttackData(session: SessionConfig) {
+  const { primaryAsset, cloudService, hasCloud, hasAD } = session;
+
+  const storyline = [
+    { phase: "Initial Access",   detail: "Phishing email → credential harvest",                        color: "#a78bfa", mitre: "T1566" },
+    { phase: "Execution",        detail: `Malicious macro launched svchost.exe on ${primaryAsset}`,    color: "#f87171", mitre: "T1059" },
+    { phase: "Lateral Movement", detail: "Pass-the-hash — 3 hops to SRV-PAYROLL",                      color: "#fbbf24", mitre: "T1021" },
+    { phase: "C2",               detail: "Beaconing to 185.x.x.x every 60s",                           color: "#f97316", mitre: "T1071" },
+    { phase: "Exfiltration",     detail: `2.3 GB staged to ${cloudService}`,                            color: "#E24B4A", mitre: "T1537" },
+  ];
+
+  const clusters = [
+    { id: "CLU-001", label: "Credential Theft Campaign", alerts: 4, assets: [primaryAsset, "SRV-PAYROLL"], severity: "CRITICAL" },
+    { id: "CLU-002", label: "C2 Beacon Activity",        alerts: 2, assets: [primaryAsset],                severity: "HIGH"     },
+    ...(hasCloud ? [{ id: "CLU-003", label: "Data Staging", alerts: 1, assets: [cloudService.replace(/ /g, "-")], severity: "HIGH" }] : []),
+  ];
+
+  const respondActions = [
+    { step: 4, text: `${primaryAsset} isolated from network` },
+    { step: 5, text: "Outbound 185.x.x.x blocked on firewall" },
+    { step: 5, text: "Compromised credentials reset (3 accounts)" },
+    { step: 6, text: "Root cause: CVE-2024-1234 — patch applied" },
+    { step: 6, text: "Incident closed — MTTR: 4m 12s" },
+  ];
+
+  void hasAD;
+
+  return { storyline, clusters, respondActions };
+}
+
 const EVIDENCE_ITEMS = [
   // Endpoint
   { label: "Source IP",       value: "10.0.0.88",           step: 1, layer: "Endpoint" },
@@ -1786,10 +2009,16 @@ const RESPOND_ACTIONS = [
   { step: 6, text: "Incident closed — MTTR: 4m 12s" },
 ];
 
-function AgentActivityPanel({ activeStep, phase = "investigate" }: {
+function AgentActivityPanel({ activeStep, phase = "investigate", attackStoryline: attackStorylineProp, threatClusters: threatClustersProp, respondActions: respondActionsProp }: {
   activeStep: number;
   phase?: "investigate" | "respond";
+  attackStoryline?: typeof ATTACK_STORYLINE;
+  threatClusters?: typeof THREAT_CLUSTERS;
+  respondActions?: typeof RESPOND_ACTIONS;
 }) {
+  const attackStoryline = attackStorylineProp ?? ATTACK_STORYLINE;
+  const threatClusters  = threatClustersProp  ?? THREAT_CLUSTERS;
+  const respondActions  = respondActionsProp  ?? RESPOND_ACTIONS;
   const investigateDone = activeStep >= 4;
 
   return (
@@ -1871,12 +2100,12 @@ function AgentActivityPanel({ activeStep, phase = "investigate" }: {
             <p style={{ fontSize: 10, color: "#6b7280", textTransform: "uppercase",
               letterSpacing: "0.06em", marginBottom: 10 }}>Attack visual storyline</p>
             <div style={{ position: "relative" }}>
-              {ATTACK_STORYLINE.map((stage, i) => (
+              {attackStoryline.map((stage, i) => (
                 <div key={stage.phase} style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
                   {/* Connector line */}
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
                     <div style={{ width: 8, height: 8, borderRadius: "50%", background: stage.color, flexShrink: 0 }} />
-                    {i < ATTACK_STORYLINE.length - 1 && (
+                    {i < attackStoryline.length - 1 && (
                       <div style={{ width: 1, height: 16, background: "rgba(255,255,255,0.08)", margin: "2px 0" }} />
                     )}
                   </div>
@@ -1906,7 +2135,7 @@ function AgentActivityPanel({ activeStep, phase = "investigate" }: {
               </p>
               <span style={{ fontSize: 10, color: "#1D9E75" }}>7 alerts → 3 clusters</span>
             </div>
-            {THREAT_CLUSTERS.map((cluster) => (
+            {threatClusters.map((cluster) => (
               <div key={cluster.id} style={{ padding: "5px 0", borderBottom: "0.5px solid rgba(255,255,255,0.04)" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ fontSize: 11, color: "#9ca3af" }}>{cluster.label}</span>
@@ -1985,7 +2214,7 @@ function AgentActivityPanel({ activeStep, phase = "investigate" }: {
                 {PLAYBOOK.name} {PLAYBOOK.version}
               </span>
             </div>
-            {RESPOND_ACTIONS.filter((a) => activeStep >= a.step).map((action, i) => (
+            {respondActions.filter((a) => activeStep >= a.step).map((action, i) => (
               <motion.div key={i}
                 initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.3 }}
@@ -2029,11 +2258,15 @@ function Stage4({
   expanded,
   setExpanded,
   onNext,
+  session,
 }: {
   expanded: boolean;
   setExpanded: (v: boolean) => void;
   onNext: () => void;
+  session: SessionConfig;
 }) {
+  const { storyline: attackStoryline, clusters: threatClusters, respondActions } = buildAttackData(session);
+  void respondActions;
   const [activeStep, setActiveStep] = useState(0);
   const fpCount   = useCountUp(3, 800, activeStep >= 4);
   const realCount = useCountUp(7, 800, activeStep >= 4);
@@ -2161,7 +2394,7 @@ function Stage4({
                 <p className="text-slate-400 font-sans font-semibold text-[11px] uppercase tracking-wide mb-1">
                   Attack Timeline (MITRE ATT&amp;CK)
                 </p>
-                {ATTACK_STORYLINE.map((s) => (
+                {attackStoryline.map((s) => (
                   <div key={s.phase} className="flex items-start gap-2">
                     <span style={{ fontSize: 9, fontWeight: 600, padding: "1px 5px", borderRadius: 4,
                       color: s.color, background: `${s.color}20`, flexShrink: 0, marginTop: 1 }}>
@@ -2176,7 +2409,7 @@ function Stage4({
 
                 {/* Summary rows */}
                 <div className="border-t border-white/5 pt-3 space-y-1">
-                  <p className="text-red-300">Compromised Asset: <span className="text-white">DESKTOP-SRV03</span></p>
+                  <p className="text-red-300">Compromised Asset: <span className="text-white">{session.primaryAsset}</span></p>
                   <p className="text-amber-300">Scope: <span className="text-white">3 assets affected, 1 campaign identified</span></p>
                   <p className="text-blue-300">Artifacts: <span className="text-white">Endpoint · Cloud · Memory · Email · Sandbox</span></p>
                   <p className="text-green-300">Root Cause: <span className="text-white">CVE-2024-1234 exploited via phishing lure</span></p>
@@ -2201,7 +2434,7 @@ function Stage4({
       </div>
 
       <div className="w-2/5 shrink-0 overflow-hidden">
-        <AgentActivityPanel activeStep={activeStep} phase="investigate" />
+        <AgentActivityPanel activeStep={activeStep} phase="investigate" attackStoryline={attackStoryline} threatClusters={threatClusters} />
       </div>
     </motion.div>
   );
@@ -2209,7 +2442,14 @@ function Stage4({
 
 // ── Stage 5: Respond ─────────────────────────────────────────────────────────
 
-function Stage5Respond({ onNext }: { onNext: () => void }) {
+function Stage5Respond({ onNext, primaryAsset }: { onNext: () => void; primaryAsset: string }) {
+  const respondActions = [
+    { step: 4, text: `${primaryAsset} isolated from network` },
+    { step: 5, text: "Outbound 185.x.x.x blocked on firewall" },
+    { step: 5, text: "Compromised credentials reset (3 accounts)" },
+    { step: 6, text: "Root cause: CVE-2024-1234 — patch applied" },
+    { step: 6, text: "Incident closed — MTTR: 4m 12s" },
+  ];
   const [activeStep, setActiveStep] = useState(4);
 
   useEffect(() => {
@@ -2312,7 +2552,7 @@ function Stage5Respond({ onNext }: { onNext: () => void }) {
       </div>
 
       <div className="w-2/5 shrink-0 overflow-hidden">
-        <AgentActivityPanel activeStep={activeStep} phase="respond" />
+        <AgentActivityPanel activeStep={activeStep} phase="respond" respondActions={respondActions} />
       </div>
     </motion.div>
   );
@@ -2571,7 +2811,12 @@ const DEBRIEF_CARDS = [
   },
 ];
 
-function Stage5Debrief({ onNext }: { onNext: () => void }) {
+function Stage5Debrief({ onNext, assetCount = 328, industry = "" }: { onNext: () => void; assetCount?: number; industry?: string }) {
+  const dynamicCards = DEBRIEF_CARDS.map((card, i) =>
+    i === 0 ? { ...card, hero: assetCount > 0 ? assetCount.toLocaleString() : card.hero } : card
+  );
+  const shadow = SHADOW_SOC[industry];
+  void shadow;
   const [visiblePills, setVisiblePills] = useState(0);
   const [visibleCards, setVisibleCards] = useState(0);
 
@@ -2633,7 +2878,7 @@ function Stage5Debrief({ onNext }: { onNext: () => void }) {
 
         {/* Section 2: 2×2 agent recap cards */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 32 }}>
-          {DEBRIEF_CARDS.map((card, i) => (
+          {dynamicCards.map((card, i) => (
             <motion.div
               key={card.label}
               initial={{ opacity: 0, y: 20 }}
@@ -2847,16 +3092,63 @@ function TransitionOverlay({ agent, number, color, bg, tagline, capabilities }: 
 
 // ── Main export ───────────────────────────────────────────────────────────────
 
-export default function AmplitudeFlow({ assignmentId, email, isPreview = false, onComplete }: Props) {
-  const [stageIndex, setStageIndex]             = useState(-2);
-  const [answers, setAnswers]                   = useState({ industry: "", orgSize: "", title: "", mainGoal: [] as string[] });
-  const [selectedAssets, setSelectedAssets]     = useState<string[]>([]);
+export default function AmplitudeFlow({ assignmentId, email, isPreview = false, progress = [] }: Props) {
+  const savedProgress = readAmplitudeProgress(progress);
+  const [stageIndex, setStageIndex]             = useState(() => normalizeStageIndex(savedProgress?.stageIndex));
+  const [answers, setAnswers]                   = useState<AnswersState>(() => normalizeAnswers(savedProgress?.answers));
+  const [selectedAssets, setSelectedAssets]     = useState<string[]>(() =>
+    Array.isArray(savedProgress?.selectedAssets)
+      ? savedProgress.selectedAssets.filter((asset): asset is string => typeof asset === "string")
+      : []
+  );
   const [deployingAsset, setDeployingAsset]     = useState<string | null>(null);
   const [incidentExpanded, setIncidentExpanded] = useState(false);
   const [saving, setSaving]                     = useState(false);
   const [transitioning, setTransitioning]       = useState(false);
   const [transitionKey, setTransitionKey]       = useState<number | null>(null);
-  const [showDebrief, setShowDebrief]           = useState(false);
+  const [showDebrief, setShowDebrief]           = useState(() => !!savedProgress?.showDebrief);
+  const lastSavedProgressRef = useRef("");
+  const completedRef = useRef(false);
+
+  const session = buildSessionConfig(answers, selectedAssets);
+
+  useEffect(() => {
+    if (isPreview || stageIndex < -1) return;
+
+    const progressValue = {
+      stageIndex,
+      answers,
+      selectedAssets,
+      showDebrief,
+    };
+    const serialized = JSON.stringify(progressValue);
+    if (serialized === lastSavedProgressRef.current) return;
+    lastSavedProgressRef.current = serialized;
+
+    fetch(`/api/user/journey/${assignmentId}/step`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        step_index: stageIndex + 1,
+        field_id: AMPLITUDE_PROGRESS_FIELD,
+        value: progressValue,
+      }),
+    }).catch(() => {});
+  }, [answers, assignmentId, email, isPreview, selectedAssets, showDebrief, stageIndex]);
+
+  useEffect(() => {
+    if (isPreview || stageIndex !== 5 || completedRef.current) return;
+    completedRef.current = true;
+
+    fetch(`/api/user/journey/${assignmentId}/complete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }).catch(() => {
+      completedRef.current = false;
+    });
+  }, [assignmentId, email, isPreview, stageIndex]);
 
   function advanceWithTransition(nextStage: number) {
     setTransitionKey(nextStage - 1);
@@ -2925,16 +3217,16 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
                 deploying={deployingAsset} setDeploying={setDeployingAsset}
                 onNext={() => advanceWithTransition(2)} />
             ) : stageIndex === 2 ? (
-              <Stage3 key="s3" onNext={() => advanceWithTransition(3)} />
+              <Stage3 key="s3" session={session} onNext={() => advanceWithTransition(3)} />
             ) : stageIndex === 3 ? (
               <Stage4 key="s4" expanded={incidentExpanded} setExpanded={setIncidentExpanded}
-                onNext={() => advanceWithTransition(4)} />
+                onNext={() => advanceWithTransition(4)} session={session} />
             ) : stageIndex === 4 && !showDebrief ? (
-              <Stage5Respond key="s4r" onNext={() => setShowDebrief(true)} />
+              <Stage5Respond key="s4r" onNext={() => setShowDebrief(true)} primaryAsset={session.primaryAsset} />
             ) : stageIndex === 4 && showDebrief ? (
-              <Stage5Debrief key="debrief" onNext={() => advanceWithTransition(5)} />
+              <Stage5Debrief key="debrief" onNext={() => advanceWithTransition(5)} assetCount={session.assetCount} industry={session.industry} />
             ) : stageIndex === 5 ? (
-              <Stage6Dashboard key="s6" title={answers.title} industry={answers.industry} userEmail={email} />
+              <Stage6Dashboard key="s6" title={answers.title} industry={answers.industry} userEmail={email} assetCount={session.assetCount} assets={selectedAssets} />
             ) : null}
           </AnimatePresence>
         </main>

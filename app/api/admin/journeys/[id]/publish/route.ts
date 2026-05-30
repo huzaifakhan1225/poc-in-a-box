@@ -29,6 +29,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const newStatus = isPublishing ? "published" : "draft";
 
+  // When publishing, unpublish all other journeys for this tenant first (one active at a time)
+  if (isPublishing) {
+    await supabase
+      .from("onboarding_flows")
+      .update({ status: "draft", updated_at: new Date().toISOString() })
+      .eq("tenant_id", admin.session.activeTenantId)
+      .eq("status", "published")
+      .neq("id", id);
+  }
+
   const { error: updateError } = await supabase
     .from("onboarding_flows")
     .update({ status: newStatus, updated_at: new Date().toISOString() })

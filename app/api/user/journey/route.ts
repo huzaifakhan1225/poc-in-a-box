@@ -2,6 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { requireTenant } from "@/lib/tenant";
 
+async function getAssignmentProgress(assignmentId: string) {
+  const { data } = await supabase
+    .from("journey_responses")
+    .select("step_index, field_id, value, updated_at")
+    .eq("assignment_id", assignmentId)
+    .order("updated_at", { ascending: false });
+
+  return data ?? [];
+}
+
 export async function GET(req: NextRequest) {
   const tenantResult = await requireTenant(req);
   if ("response" in tenantResult) return tenantResult.response;
@@ -15,7 +25,7 @@ export async function GET(req: NextRequest) {
   // Look up the lead
   const { data: lead } = await supabase
     .from("leads")
-    .select("id")
+    .select("id, completed_at")
     .eq("tenant_id", tenant.id)
     .eq("email", email)
     .single();
@@ -32,7 +42,51 @@ export async function GET(req: NextRequest) {
     .order("sequence_order", { ascending: true });
 
   if (!assignments || assignments.length === 0) {
-    return NextResponse.json({ assignment: null });
+    if (lead.completed_at) {
+      return NextResponse.json({ assignment: null, completed: true });
+    }
+
+    // No manual assignment — check if tenant has a published journey and auto-assign
+    const { data: publishedJourney } = await supabase
+      .from("onboarding_flows")
+      .select("id, name, steps, template_type")
+      .eq("tenant_id", tenant.id)
+      .eq("status", "published")
+      .eq("is_deleted", 0)
+      .single();
+
+    if (!publishedJourney) {
+      return NextResponse.json({ assignment: null });
+    }
+
+    const { data: newAssignment, error: assignError } = await supabase
+      .from("journey_assignments")
+      .insert({
+        tenant_id: tenant.id,
+        lead_id: lead.id,
+        journey_id: publishedJourney.id,
+        sequence_order: 1,
+        assigned_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
+
+    if (assignError || !newAssignment) {
+      return NextResponse.json({ assignment: null });
+    }
+
+    return NextResponse.json({
+      assignment: {
+        id: newAssignment.id,
+        journey_id: publishedJourney.id,
+        journey_name: publishedJourney.name,
+        template_type: publishedJourney.template_type ?? "",
+        steps: publishedJourney.steps ?? [],
+        sequence_order: 1,
+        started_at: null,
+        progress: [],
+      },
+    });
   }
 
   // Find the next active assignment: all lower-sequence ones must be completed
@@ -45,7 +99,7 @@ export async function GET(req: NextRequest) {
   }
 
   if (!activeAssignment) {
-    return NextResponse.json({ assignment: null });
+    return NextResponse.json({ assignment: null, completed: true });
   }
 
   // Verify all lower sequence assignments are complete
@@ -70,6 +124,7 @@ export async function GET(req: NextRequest) {
         steps: journey?.steps ?? [],
         sequence_order: lowerIncomplete.sequence_order,
         started_at: lowerIncomplete.started_at,
+        progress: await getAssignmentProgress(lowerIncomplete.id),
       },
     });
   }
@@ -94,6 +149,7 @@ export async function GET(req: NextRequest) {
       steps: journey.steps ?? [],
       sequence_order: activeAssignment.sequence_order,
       started_at: activeAssignment.started_at,
+      progress: await getAssignmentProgress(activeAssignment.id),
     },
   });
 }

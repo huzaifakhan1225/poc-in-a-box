@@ -59,6 +59,7 @@ const DEFAULT_MODAL: ConversionModalConfig = {
 export default function DashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<SandboxProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [dashboardCfg, setDashboardCfg] = useState<DashboardConfig>(DEFAULT_DASHBOARD_CONFIG);
   const [modalCfg, setModalCfg] = useState<ConversionModalConfig>(DEFAULT_MODAL);
   const [activeTab, setActiveTab] = useState<string>("threats");
@@ -81,13 +82,12 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    const stored = typeof window !== "undefined" ? localStorage.getItem("cognna_profile") : null;
-    if (!stored) { router.replace(`/onboarding${tenantQuery()}`); return; }
-    setProfile(JSON.parse(stored) as SandboxProfile);
+    let cancelled = false;
 
     fetch(`/api/config${tenantQuery()}`)
       .then((r) => r.json())
       .then((cfg) => {
+        if (cancelled) return;
         if (cfg.dashboardConfig) {
           setDashboardCfg({ ...DEFAULT_DASHBOARD_CONFIG, ...cfg.dashboardConfig, tabs: cfg.dashboardConfig.tabs || DEFAULT_DASHBOARD_CONFIG.tabs });
           // Set active tab to first enabled tab
@@ -97,6 +97,48 @@ export default function DashboardPage() {
         if (cfg.conversionModal) setModalCfg({ ...DEFAULT_MODAL, ...cfg.conversionModal, features: cfg.conversionModal.features || DEFAULT_MODAL.features });
       })
       .catch(() => {});
+
+    const loadProfile = async () => {
+      const stored = typeof window !== "undefined" ? localStorage.getItem("cognna_profile") : null;
+      if (stored) {
+        if (!cancelled) {
+          setProfile(JSON.parse(stored) as SandboxProfile);
+          setProfileLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/user/session${tenantQuery()}`);
+        if (!res.ok) {
+          throw new Error("Failed to restore session profile");
+        }
+
+        const data = await res.json();
+        if (!data.profile) {
+          router.replace(`/onboarding${tenantQuery()}`);
+          return;
+        }
+
+        if (typeof window !== "undefined") {
+          localStorage.setItem("cognna_profile", JSON.stringify(data.profile));
+          localStorage.setItem("cognna_email", data.profile.email);
+        }
+
+        if (!cancelled) {
+          setProfile(data.profile as SandboxProfile);
+          setProfileLoading(false);
+        }
+      } catch {
+        router.replace(`/onboarding${tenantQuery()}`);
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      cancelled = true;
+    };
   }, [router]);
 
   const triggerModal = useCallback(() => {
@@ -113,6 +155,16 @@ export default function DashboardPage() {
   }, [dashboardCfg.secondsBeforeModal, triggerModal]);
 
   const recordAction = () => setActionsCount((c) => c + 1);
+
+  const handleLogout = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("cognna_email");
+      localStorage.removeItem("cognna_profile");
+      localStorage.removeItem("cognna_tenant");
+    }
+    router.replace("/");
+  };
 
   const handleInvestigate = (incidentId: string) => {
     if (simulatedIds.has(incidentId) || simulatingId) return;
@@ -139,7 +191,13 @@ export default function DashboardPage() {
     setTimeout(advance, 900);
   };
 
-  if (!profile) return null;
+  if (profileLoading || !profile) {
+    return (
+      <div className="min-h-screen bg-[#080c14] flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   const data = getSandboxData(profile);
   const enabledTabs = ALL_TABS
@@ -174,11 +232,11 @@ export default function DashboardPage() {
             Live · {new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </div>
           <button
-            onClick={() => { if (typeof window !== "undefined") localStorage.clear(); router.replace("/"); }}
-            className="flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-300 transition-colors hover:border-white/20 hover:bg-white/8 hover:text-white"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Exit</span>
+            <LogOut className="w-4 h-4" />
+            <span>Logout</span>
           </button>
         </div>
       </header>

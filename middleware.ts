@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminToken, ADMIN_COOKIE } from "@/lib/admin-auth";
+import { verifyUserToken, USER_COOKIE } from "@/lib/user-auth";
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -39,9 +40,20 @@ export async function middleware(req: NextRequest) {
     }
   }
 
+  // Protect /dashboard and /onboarding — require a valid user session
+  if (pathname.startsWith("/dashboard") || pathname.startsWith("/onboarding")) {
+    const userToken = req.cookies.get(USER_COOKIE)?.value;
+    const session = userToken ? await verifyUserToken(userToken) : null;
+    if (!session?.tenantId) {
+      const res = NextResponse.redirect(new URL("/", req.url));
+      res.cookies.delete(USER_COOKIE);
+      return res;
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*"],
+  matcher: ["/admin/:path*", "/api/admin/:path*", "/dashboard/:path*", "/onboarding/:path*"],
 };

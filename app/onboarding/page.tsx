@@ -36,6 +36,13 @@ interface DynamicQuestion {
   onboarding_options: DynamicOption[];
 }
 
+interface JourneyProgress {
+  step_index: number;
+  field_id: string;
+  value: unknown;
+  updated_at?: string;
+}
+
 const DEFAULT_LOADING_MESSAGES = [
   "Generating your environment...",
   "Importing threat intelligence...",
@@ -76,6 +83,7 @@ export default function OnboardingPage() {
     steps: FlowStep[];
     journey_name: string;
     template_type: string;
+    progress?: JourneyProgress[];
   } | null>(null);
 
   const tenantQuery = () => {
@@ -112,6 +120,11 @@ export default function OnboardingPage() {
       if (journeyData.assignment) {
         setActiveAssignment(journeyData.assignment);
         setConfigLoading(false);
+        return;
+      }
+
+      if (journeyData.completed) {
+        router.replace(`/dashboard${tenantQuery()}`);
         return;
       }
 
@@ -225,6 +238,7 @@ export default function OnboardingPage() {
           email={email}
           tenantHint={tenant}
           templateType={activeAssignment.template_type}
+          progress={activeAssignment.progress ?? []}
           onComplete={() => router.push(`/dashboard${tenantQuery()}`)}
         />
       </div>

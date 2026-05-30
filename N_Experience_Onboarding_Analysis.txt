@@ -1,0 +1,484 @@
+================================================================================
+  N EXPERIENCE ONBOARDING JOURNEY — FULL DATA FLOW & DISCREPANCY ANALYSIS
+  Generated: 2026-05-30
+================================================================================
+
+
+────────────────────────────────────────────────────────────────────────────────
+ARCHITECTURE OVERVIEW
+────────────────────────────────────────────────────────────────────────────────
+
+Technology Stack:
+  - Frontend:     Next.js 14 (App Router), React, Framer Motion, TailwindCSS
+  - Backend:      Next.js API routes (serverless)
+  - Database:     Supabase (PostgreSQL)
+  - Email:        Resend (transactional)
+  - Auth:         Custom OTP backed by in-memory store
+  - Multi-tenant: URL param → header → cookie → subdomain → env var fallback
+
+Database Tables:
+  ┌───────────────────────────┬────────────────────────────────────────────────┐
+  │ Table                     │ Purpose                                        │
+  ├───────────────────────────┼────────────────────────────────────────────────┤
+  │ tenants                   │ Organizations (slug, name, type, parent)        │
+  │ leads                     │ Users scoped to tenant (email, OTP timestamps)  │
+  │ onboarding_flows          │ Journey definitions (JSONB steps, status,       │
+  │                           │ template_type)                                  │
+  │ journey_assignments       │ Lead ↔ Journey link with sequence ordering and  │
+  │                           │ timestamps (assigned_at, started_at,            │
+  │                           │ completed_at)                                   │
+  │ journey_responses         │ Per-step user responses (assignment_id,         │
+  │                           │ step_index, field_id, JSONB value)              │
+  │ onboarding_questions /    │ Classic Q&A questions per tenant                │
+  │ onboarding_options        │                                                  │
+  │ app_config                │ Per-tenant key-value configuration              │
+  └───────────────────────────┴────────────────────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 1 — END-TO-END WORKFLOW
+────────────────────────────────────────────────────────────────────────────────
+
+PHASE 0: ENTRY & AUTHENTICATION (/ → OTP Verification)
+──────────────────────────────────────────────────────
+
+  User enters email
+    → POST /api/send-otp
+        → Upsert lead (tenant_id, email) — ignoreDuplicates: true
+        → Generate 6-digit OTP → setOTP() → module-level Map<string,{code,expiresAt}>
+        → Write otp_sent_at + email_content HTML to leads table
+        → Send via Resend (skips if no RESEND_API_KEY)
+    ← Response sets cognna_tenant cookie (30d)
+
+  User enters OTP
+    → POST /api/verify-otp
+        → verifyOTP() → reads & deletes OTP from in-memory Map
+        → UPDATE leads SET otp_verified_at = now()
+          WHERE tenant_id = ? AND email = ?
+    ← Response sets cognna_tenant cookie again
+
+  Browser writes to localStorage:
+    cognna_email  = email
+    cognna_tenant = slug (from URL param if present)
+  Navigate to /onboarding
+
+
+PHASE 1: ONBOARDING ROUTING (/onboarding)
+──────────────────────────────────────────
+
+  On mount, three parallel fetches fire:
+    1. GET /api/onboarding/questions?tenant=X  — dynamic questions for classic flow
+    2. GET /api/config?tenant=X                — config (skipOnboarding, loadingDuration, etc.)
+    3. GET /api/user/journey?email=X&tenant=X  — find active assignment
+
+  Routing decision tree:
+    assignment found?
+      YES → template_type === "amplitude"?
+             YES → render AmplitudeFlow (N Experience)
+             NO  → render JourneyRenderer (Canva/custom flow)
+      NO → skipOnboarding?
+            YES → redirect /dashboard
+            NO  → questions.length === 0?
+                   YES → redirect /dashboard
+                   NO  → render classic Q&A
+
+
+PHASE 2: AMPLITUDEFLOW — 7 STAGES
+───────────────────────────────────
+
+Stage –2  |  Splash (~3.5s auto-advance)
+  Five agents appear with pulse animations.
+  No user input. No API calls.
+
+Stage –1  |  Welcome / Stage0
+  Feature overview + animated InfraViz.
+  User clicks "Activate My SOC". No API calls.
+
+Stage 0  |  Customize Environment / Stage1
+  Four sequential sub-questions (inline progress dots):
+    Q1: Industry (6 card options, auto-advance on click)
+    Q2: Org Size (4 card options, auto-advance on click)
+    Q3: Title (native <select>, explicit Next button)
+    Q4: Main Goal (multi-select pills, explicit "Build My SOC" button)
+
+  On "Build My SOC" → advanceFromStage1():
+    POST /api/user/journey/{assignmentId}/step
+      body: {
+        email,
+        step_index: 0,
+        field_id: "environment_config",
+        value: { industry, orgSize, title, mainGoal[] }
+      }
+      → Upsert journey_responses (assignment_id, step_index=0, field_id, value)
+      → If assignment.started_at is null
+          → UPDATE journey_assignments SET started_at = now()
+  Then 4-second animated transition overlay (Discover agent intro) → Stage 1
+
+Stage 1  |  Connect Assets / Stage2
+  User toggles 11 asset checkboxes across 3 groups.
+  Right pane shows topology graph, coverage circle, vulnerability list.
+  *** ZERO API CALLS. All state is ephemeral React state. ***
+  User clicks "Continue to Event Collection"
+  → 4-second transition (Detect agent) → Stage 2
+
+Stage 2  |  Analyze Events & Logs / Stage3
+  Auto-animated terminal with 8 log lines at 600ms intervals.
+  Metric cards count up. Live event timeline animates in.
+  *** ZERO API CALLS. ***
+  CTA enabled after line 5.
+  User clicks "Start Threat Analysis"
+  → 4-second transition (Investigate agent) → Stage 3
+
+Stage 3  |  Investigate Threats / Stage4
+  Attack storyline (5-phase timeline), evidence board,
+  AI recommendation, feedback loop (EDR/FW/SIEM).
+  *** ZERO API CALLS. ***
+  User clicks "Continue to Response"
+  → 4-second transition (Respond agent) → Stage 4
+
+Stage 4a  |  Respond & Contain / Stage5Respond
+  Playbook steps animate with checkmarks, MTTR counter.
+  *** ZERO API CALLS. ***
+  User clicks "View Full Debrief" → Stage 4b (no transition overlay)
+
+Stage 4b  |  Debrief / Stage5Debrief
+  2×2 grid of agent recap cards + incident-resolved banner.
+  *** ZERO API CALLS. ***
+  User clicks "View Your Security Operations Center"
+  → 4-second transition (Report agent) → Stage 5
+
+Stage 5  |  SOC Dashboard / Stage6Dashboard
+  Full dashboard: incidents list, SOC KPIs, threat funnel, MITRE timeline,
+  compliance bars, Shadow SOC (industry-personalized), report download CTAs.
+  *** ZERO API CALLS. ***
+  *** /api/user/journey/{assignmentId}/complete IS NEVER CALLED. ***
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 2 — DATA CONSISTENCY ANALYSIS
+────────────────────────────────────────────────────────────────────────────────
+
+Stage-by-Stage: Expected Inputs/Outputs vs. Actual
+
+  ┌─────────────────────────────┬──────────────────────────┬──────────────────────────────────┐
+  │ Stage                       │ Expected Output          │ Actual Output / Gap               │
+  ├─────────────────────────────┼──────────────────────────┼──────────────────────────────────┤
+  │ OTP send                    │ OTP survives restarts    │ Stored in-process Map only        │
+  │ OTP verify                  │ Match against sent code  │ Cross-instance mismatch possible  │
+  │ Journey GET                 │ Frozen step definition   │ Steps fetched live — admin edits  │
+  │                             │                          │ affect in-progress users          │
+  │ Stage 0 save                │ All 4 answers persisted  │ 1 JSONB blob at step_index=0      │
+  │ Stage 1–4                   │ User data persisted      │ Nothing saved — lost on refresh   │
+  │ Journey complete            │ completed_at written     │ Never called — stays NULL forever │
+  │ Classic onboarding POST     │ persona, industry, etc.  │ Fields always undefined — dynamic │
+  │                             │ set in leads table       │ question IDs ≠ hardcoded names    │
+  └─────────────────────────────┴──────────────────────────┴──────────────────────────────────┘
+
+
+────────────────────────────────────────────────────────────────────────────────
+STEP 3 — FINDINGS
+────────────────────────────────────────────────────────────────────────────────
+
+
+RISK #1 — JOURNEY NEVER MARKED COMPLETE IN AMPLITUDEFLOW  [CRITICAL]
+─────────────────────────────────────────────────────────────────────
+
+  Location: app/onboarding/amplitude/AmplitudeFlow.tsx:2936
+
+  Root cause:
+    Stage6Dashboard is rendered without an onComplete prop:
+
+      <Stage6Dashboard
+        key="s6"
+        title={answers.title}
+        industry={answers.industry}
+        userEmail={email}
+      />
+
+    Stage6Dashboard's Stage6Props interface has no onComplete field.
+    POST /api/user/journey/{assignmentId}/complete is never reached.
+    completed_at stays NULL forever.
+
+  Consequences:
+    - Every returning user is re-shown the full journey from Stage –2
+    - Admin reports show 100% of N Experience users as "in_progress", 0% "completed"
+    - completion_percentage = 1 response / N steps (~16% for a 6-step journey)
+    - If a lead has multiple journeys in sequence, the second one is never
+      unlocked because the first is never completed
+      (enforced by sequence gate in complete/route.ts:46)
+
+  Fix:
+    Add onComplete to Stage6Dashboard's props and pass the completion callback:
+
+      async function completeJourney() {
+        if (!isPreview) {
+          await fetch(`/api/user/journey/${assignmentId}/complete`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email }),
+          });
+        }
+        onComplete();
+      }
+
+      // Then pass:
+      <Stage6Dashboard ... onComplete={completeJourney} />
+
+  Debugging steps:
+    - Query: SELECT id, started_at, completed_at FROM journey_assignments
+      WHERE completed_at IS NULL AND started_at IS NOT NULL;
+    - All amplitude-template users will appear here
+
+
+RISK #2 — OTP STORE IS PROCESS-LOCAL MEMORY  [CRITICAL in Production]
+───────────────────────────────────────────────────────────────────────
+
+  Location: lib/otp-store.ts:8
+
+  Code:
+    const store = new Map<string, OTPEntry>();  // cleared on every cold start
+
+  Root cause:
+    Module-level Map is reset on every serverless cold start or pod restart.
+    The code comment explicitly acknowledges this:
+    "For multi-instance production, replace with Redis or a DB table."
+
+  Consequences:
+    - OTP sent via one instance, verified against a different warm instance
+      → "Invalid or expired code" false negatives
+    - Rate of failures increases with deployment scale
+    - Users may request multiple OTPs; each creates a new Map entry but
+      earlier emails are now stale
+
+  Debugging steps:
+    - Add logging to distinguish the three failure modes:
+        entry === undefined  → "Key not found" (cross-instance miss)
+        Date.now() > expiresAt → "Expired"
+        entry.code !== code  → "Wrong code"
+
+  Fix options:
+    Option A (DB): Add otp_code TEXT + otp_expires_at TIMESTAMPTZ to the leads
+                   table. Read and validate from DB in verify-otp.
+    Option B (Redis): Use Upstash Redis (serverless-compatible) as the OTP store.
+
+
+RISK #3 — STAGES 1–4 ASSET/THREAT SELECTIONS NOT PERSISTED  [HIGH]
+────────────────────────────────────────────────────────────────────
+
+  Location: AmplitudeFlow.tsx — selectedAssets, deployingAsset are local useState
+
+  Root cause:
+    Design choice for demo speed, but creates a significant reporting gap.
+
+  Consequences:
+    - Refreshing on Stage 1 loses all selections; user restarts from beginning
+    - Admin has no visibility into which assets user connected, which threat
+      vectors they engaged with, or which scenarios they explored
+    - Industry personalization in Stage 5 uses answers.industry (saved) but
+      asset selections are gone
+
+  Fix:
+    After each asset toggle in Stage2.toggle(), fire the step API:
+
+      await fetch(`/api/user/journey/${assignmentId}/step`, {
+        method: "POST",
+        body: JSON.stringify({
+          email,
+          step_index: 1,
+          field_id: "selected_assets",
+          value: newSelected,
+        }),
+      });
+
+
+RISK #4 — CLASSIC ONBOARDING FIELD NAME MISMATCH  [HIGH]
+─────────────────────────────────────────────────────────
+
+  Location: app/api/onboarding/route.ts:10  vs.  app/onboarding/page.tsx:149
+
+  The API destructures fixed field names:
+    const { email, persona, industry, companySize, mainChallenge } = await req.json();
+
+  The frontend sends dynamic question IDs as keys:
+    body: JSON.stringify({ email, ...answers })
+    // answers = { "a1b2c3d4-uuid": "Healthcare", "e5f6g7h8-uuid": "CISO", ... }
+
+  UUID keys will never match the hardcoded names. leads.persona, leads.industry,
+  leads.company_size, leads.main_challenge will be undefined (ignored by Supabase),
+  while leads.completed_at IS set — the record looks complete with empty profile.
+
+  Debugging steps:
+    - Query: SELECT id, email, persona, industry, company_size, main_challenge,
+             completed_at FROM leads WHERE completed_at IS NOT NULL;
+    - All completed leads will have NULL profile fields
+
+  Fix options:
+    Option A: Change the API to store raw answers in a JSONB column on leads.
+    Option B: Assign fixed slug field_ids (industry, persona, etc.) to questions
+              in the admin Q&A builder and use those slugs as answer keys.
+
+
+RISK #5 — SOFT-DELETE FILTER MISSING ON JOURNEY FETCH (MAIN PATH)  [MEDIUM]
+─────────────────────────────────────────────────────────────────────────────
+
+  Location: app/api/user/journey/route.ts:79
+
+  Main path (missing filter):
+    .from("onboarding_flows").select(...)
+     .eq("id", activeAssignment.journey_id)   ← no is_deleted filter
+     .single()
+
+  lowerIncomplete path (correctly filters):
+    .eq("is_deleted", 0)
+    .eq("id", lowerIncomplete.journey_id)
+
+  Consequence:
+    If admin soft-deletes a journey while it is assigned and in-progress,
+    the main path returns null for journey → response { assignment: null }
+    → user is silently routed to classic Q&A or dashboard instead of error.
+
+  Fix:
+    Add .eq("is_deleted", 0) to the main journey fetch at line 79.
+
+
+RISK #6 — JOURNEY STEPS CAN CHANGE MID-SESSION (NO SNAPSHOT)  [MEDIUM]
+────────────────────────────────────────────────────────────────────────
+
+  Location: app/api/user/journey/route.ts:77-86
+
+  Root cause:
+    Steps are fetched live from onboarding_flows.steps at session time.
+
+  Consequences:
+    - Admin edits a published journey's steps while a user is in progress
+    - New steps: stored step_index values reference wrong steps
+    - Deleted steps: journey_responses rows orphaned against non-existent field_ids
+    - Response count for completion_percentage becomes incorrect
+
+  Fix (short-term):
+    Store a snapshot of steps in journey_assignments.steps_snapshot (JSONB)
+    at assignment time. Fetch from snapshot, not live flow.
+  Fix (long-term):
+    Version onboarding_flows with immutable published snapshots (status transitions
+    create new records rather than overwriting).
+
+
+RISK #7 — TENANT CONTEXT SPLIT BETWEEN COOKIE AND LOCALSTORAGE  [MEDIUM]
+──────────────────────────────────────────────────────────────────────────
+
+  Location: lib/tenant.ts:86-96 (6-layer resolution)
+            app/onboarding/page.tsx:91-95 (tenantQuery helper)
+
+  The onboarding page builds tenantQuery() by checking:
+    1. URL param (window.location.search)
+    2. localStorage.cognna_tenant
+    (ignores cookie entirely)
+
+  But withTenantCookie() writes tenant slug to a 30-day cookie on every
+  API response. If cookie and localStorage diverge (different device, cleared
+  cookies, incognito), user may see the wrong tenant's journey.
+
+  Debugging steps:
+    Open browser console and run:
+      document.cookie          // shows cognna_tenant cookie
+      localStorage.getItem("cognna_tenant")  // shows localStorage value
+    Any difference indicates split state.
+
+  Fix:
+    Consolidate to one source of truth. Prefer cookie (set by server).
+    Remove redundant localStorage writes for tenant; keep only cognna_email
+    in localStorage.
+
+
+RISK #8 — COMPLETION PERCENTAGE MISLEADING FOR AMPLITUDE TEMPLATE  [MEDIUM]
+─────────────────────────────────────────────────────────────────────────────
+
+  Location: app/api/admin/leads/[id]/assignments/route.ts:65-71
+
+  Code:
+    const completion_percentage =
+      journey.step_count > 0
+        ? Math.round((stepsDone / journey.step_count) * 100)
+        : 0;
+
+  For AmplitudeFlow: only 1 journey_response row is ever saved (step 0).
+  A 6-step journey shows 16% completion even when user went through all 7 stages.
+
+  Fix (short-term):
+    For template_type === "amplitude", use started_at + completed_at to
+    determine completion rather than response count.
+  Fix (long-term):
+    Save a response at each stage transition (see Risk #3 fix).
+
+
+RISK #9 — EMAIL NOT NORMALIZED CONSISTENTLY  [LOW-MEDIUM]
+──────────────────────────────────────────────────────────
+
+  Normalization applied at each point:
+
+  ┌────────────────────────────────────┬──────────────────────────────────┐
+  │ Location                           │ Normalization                    │
+  ├────────────────────────────────────┼──────────────────────────────────┤
+  │ send-otp → DB upsert               │ .toLowerCase() only              │
+  │ send-otp → setOTP() (Map key)      │ .toLowerCase() only              │
+  │ verify-otp → DB update             │ .toLowerCase().trim()            │
+  │ verify-otp → verifyOTP() (Map key) │ .toLowerCase() only              │
+  │ signup/route.ts                    │ No normalization                 │
+  │ onboarding/route.ts                │ .toLowerCase() only              │
+  └────────────────────────────────────┴──────────────────────────────────┘
+
+  The homepage does email.trim() before submission, so most emails arrive
+  trimmed. However, APIs called programmatically bypass this. If an email
+  has whitespace, the Map key and DB record can diverge → OTP failure.
+
+  Fix:
+    Add .trim() inside keyFor() in lib/otp-store.ts and to every DB
+    email comparison across all API routes.
+
+
+RISK #10 — CONCURRENT JOURNEY COMPLETION RACE  [LOW]
+──────────────────────────────────────────────────────
+
+  Location: app/api/user/journey/[assignmentId]/complete/route.ts:39-48
+
+  The sequence gate check (lower assignments must be complete) is a read
+  followed by a conditional write without a transaction or row-level lock.
+  Double-clicking "complete" could submit two simultaneous requests — both
+  pass the guard. The second write is idempotent (completed_at already set,
+  line 37 returns 400), so no data corruption occurs, but it creates noise.
+
+  Fix:
+    Use a Postgres transaction with SELECT ... FOR UPDATE on the assignment
+    row, or simply rely on the existing idempotency check (already handles
+    the double-completion case).
+
+
+────────────────────────────────────────────────────────────────────────────────
+SUMMARY OF ALL RISKS BY PRIORITY
+────────────────────────────────────────────────────────────────────────────────
+
+  ┌────┬──────────────────────────────────────────────────────┬────────────────┐
+  │ #  │ Risk                                                  │ Severity       │
+  ├────┼──────────────────────────────────────────────────────┼────────────────┤
+  │  1 │ Journey never marked complete in AmplitudeFlow        │ CRITICAL       │
+  │  2 │ OTP in process memory — lost on cold start            │ CRITICAL (prod)│
+  │  3 │ Stages 1–4 selections not persisted                   │ HIGH           │
+  │  4 │ Classic onboarding field name mismatch                │ HIGH           │
+  │  5 │ Missing is_deleted filter on main journey path        │ MEDIUM         │
+  │  6 │ No journey step snapshot at assignment time           │ MEDIUM         │
+  │  7 │ Tenant context split between cookie and localStorage  │ MEDIUM         │
+  │  8 │ Completion % misleading for amplitude template        │ MEDIUM         │
+  │  9 │ Email normalization inconsistency                     │ LOW-MEDIUM     │
+  │ 10 │ Concurrent journey completion race                    │ LOW            │
+  └────┴──────────────────────────────────────────────────────┴────────────────┘
+
+  Top 2 issues most likely causing visible data discrepancies in admin reporting:
+    #1 — Every N Experience user perpetually shows "in_progress" (0% completed)
+    #4 — Classic onboarding never saves user profile answers despite marking
+         the lead as completed
+
+  Both are 1–3 line fixes once the root cause is confirmed.
+
+================================================================================
+  END OF REPORT
+================================================================================

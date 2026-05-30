@@ -126,12 +126,21 @@ export default function HomePage() {
         const data = await res.json();
         throw new Error(data.error || "Invalid code");
       }
+      const data = await res.json();
       if (typeof window !== "undefined") {
         localStorage.setItem("cognna_email", email.trim());
         const tenant = new URLSearchParams(window.location.search).get("tenant");
         if (tenant) localStorage.setItem("cognna_tenant", tenant);
+        // Restore profile from DB for returning users
+        if (data.isReturning && data.profile) {
+          localStorage.setItem("cognna_profile", JSON.stringify(data.profile));
+        }
       }
-      router.push(`/onboarding${tenantQuery()}`);
+      if (data.isReturning) {
+        router.push(`/dashboard${tenantQuery()}`);
+      } else {
+        router.push(`/onboarding${tenantQuery()}`);
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setOtp(["", "", "", "", "", ""]);

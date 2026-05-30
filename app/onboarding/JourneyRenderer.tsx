@@ -13,7 +13,15 @@ interface Props {
   tenantHint: string;
   isPreview?: boolean;
   templateType?: string;
+  progress?: JourneyProgress[];
   onComplete: () => void;
+}
+
+interface JourneyProgress {
+  step_index: number;
+  field_id: string;
+  value: unknown;
+  updated_at?: string;
 }
 
 const slideVariants = {
@@ -387,6 +395,7 @@ export default function JourneyRenderer({
   tenantHint,
   isPreview = false,
   templateType,
+  progress: savedProgressRows = [],
   onComplete,
 }: Props) {
   const [stepIndex, setStepIndex] = useState(0);
@@ -575,7 +584,7 @@ export default function JourneyRenderer({
         assignmentId={assignmentId}
         email={email}
         isPreview={isPreview}
-        onComplete={onComplete}
+        progress={savedProgressRows}
       />
     );
   }
