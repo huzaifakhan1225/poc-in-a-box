@@ -11,6 +11,7 @@ import {
 import {
   getSandboxData, type SandboxProfile, type Incident, type ComplianceControl,
 } from "@/lib/sandbox-data";
+import Stage6Dashboard from "@/app/onboarding/amplitude/Stage6Dashboard";
 import type { DashboardConfig, ConversionModalConfig } from "@/lib/config";
 
 const ALL_TABS = [
@@ -60,6 +61,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<SandboxProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
+  const [templateType, setTemplateType] = useState<string>("");
+  const [amplitudeProgress, setAmplitudeProgress] = useState<any>(null);
   const [dashboardCfg, setDashboardCfg] = useState<DashboardConfig>(DEFAULT_DASHBOARD_CONFIG);
   const [modalCfg, setModalCfg] = useState<ConversionModalConfig>(DEFAULT_MODAL);
   const [activeTab, setActiveTab] = useState<string>("threats");
@@ -71,6 +74,13 @@ export default function DashboardPage() {
   const [runningPlaybook, setRunningPlaybook] = useState<string | null>(null);
   const [completedPlaybooks, setCompletedPlaybooks] = useState<Set<string>>(new Set());
   const [playbookStep, setPlaybookStep] = useState(0);
+
+  // Onboarding case-scoped states
+  const [caseId, setCaseId] = useState<string | null>(null);
+  const [technicalStatus, setTechnicalStatus] = useState<string | null>(null);
+  const [teammateEmail, setTeammateEmail] = useState<string | null>(null);
+  const [resendingInvite, setResendingInvite] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState(false);
 
   const tenantQuery = () => {
     if (typeof window === "undefined") return "";
@@ -103,12 +113,37 @@ export default function DashboardPage() {
       if (stored) {
         if (!cancelled) {
           setProfile(JSON.parse(stored) as SandboxProfile);
-          setProfileLoading(false);
         }
-        return;
       }
 
       try {
+        // Try active case first
+        const caseRes = await fetch(`/api/onboarding/case/current${tenantQuery()}`);
+        const caseData = await caseRes.json();
+
+        if (caseData?.case) {
+          const dashRes = await fetch(`/api/onboarding/case/${caseData.case.id}/dashboard${tenantQuery()}`);
+          const dashData = await dashRes.json();
+
+          if (dashData?.profile) {
+            if (typeof window !== "undefined") {
+              localStorage.setItem("cognna_profile", JSON.stringify(dashData.profile));
+              localStorage.setItem("cognna_email", dashData.profile.email);
+            }
+            if (!cancelled) {
+              setProfile(dashData.profile);
+              setCaseId(caseData.case.id);
+              setTechnicalStatus(dashData.technicalStatus);
+              setTeammateEmail(dashData.teammateEmail);
+              setTemplateType("amplitude"); // amplitude flow is standard for case-scoped onboarding
+              setAmplitudeProgress(dashData.amplitudeProgress);
+              setProfileLoading(false);
+            }
+            return;
+          }
+        }
+
+        // Fallback to legacy session profile loading
         const res = await fetch(`/api/user/session${tenantQuery()}`);
         if (!res.ok) {
           throw new Error("Failed to restore session profile");
@@ -127,9 +162,12 @@ export default function DashboardPage() {
 
         if (!cancelled) {
           setProfile(data.profile as SandboxProfile);
+          setTemplateType(data.templateType || "custom");
+          setAmplitudeProgress(data.amplitudeProgress || null);
           setProfileLoading(false);
         }
-      } catch {
+      } catch (err) {
+        console.error("loadProfile error:", err);
         router.replace(`/onboarding${tenantQuery()}`);
       }
     };
@@ -200,6 +238,22 @@ export default function DashboardPage() {
   }
 
   const data = getSandboxData(profile);
+
+  if (templateType === "amplitude") {
+    const answers = amplitudeProgress?.answers || {};
+    const selectedAssets = amplitudeProgress?.selectedAssets || [];
+    return (
+      <Stage6Dashboard
+        title={answers.title || profile.persona || "Security Leader"}
+        industry={answers.industry || profile.industry || "Technology"}
+        orgName={data?.companyName || "Your Organization"}
+        userEmail={profile.email}
+        assetCount={selectedAssets.length || 328}
+        assets={selectedAssets}
+      />
+    );
+  }
+
   const enabledTabs = ALL_TABS
     .map((t) => {
       const cfgTab = dashboardCfg.tabs.find((c) => c.id === t.id);
@@ -271,6 +325,58 @@ export default function DashboardPage() {
                 <span className="inline-block w-2 h-2 rounded-full bg-current animate-pulse" />
                 {data.threatLevel} Risk
               </div>
+            </div>
+          )}
+
+          {/* Shared Onboarding Case - Technical Status Badge */}
+          {caseId && teammateEmail && (
+            <div className={`mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm transition-all ${
+              technicalStatus === "completed"
+                ? "bg-green-500/5 border-green-500/20 text-green-300"
+                : "bg-amber-500/5 border-amber-500/20 text-amber-300"
+            }`}>
+              <div className="flex items-start gap-3">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  technicalStatus === "completed" ? "bg-green-500/10 text-green-400" : "bg-amber-500/10 text-amber-400 animate-pulse"
+                }`}>
+                  <Shield className="w-4.5 h-4.5" />
+                </div>
+                <div className="text-left">
+                  <p className="font-semibold text-white">
+                    {technicalStatus === "completed"
+                      ? "Technical Inputs Verified"
+                      : "Technical Onboarding Pending"}
+                  </p>
+                  <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                    {technicalStatus === "completed"
+                      ? `Your technical teammate (${teammateEmail}) completed the infrastructure parameters. The dashboard is populated with live assets.`
+                      : `Technical onboarding delegated to ${teammateEmail}. Dashboard is active using safe mock defaults until completed.`}
+                  </p>
+                </div>
+              </div>
+              {technicalStatus !== "completed" && (
+                <button
+                  onClick={async () => {
+                    setResendingInvite(true);
+                    try {
+                      const res = await fetch("/api/onboarding/case/invite", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ email: teammateEmail }),
+                      });
+                      if (res.ok) {
+                        setResendSuccess(true);
+                        setTimeout(() => setResendSuccess(false), 3000);
+                      }
+                    } catch {}
+                    setResendingInvite(false);
+                  }}
+                  disabled={resendingInvite}
+                  className="px-4 py-2 bg-white/5 border border-white/10 hover:bg-white/8 text-slate-200 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap align-self-start sm:align-self-center disabled:opacity-50 shrink-0"
+                >
+                  {resendingInvite ? "Resending..." : resendSuccess ? "Invite Resent!" : "Resend Invite"}
+                </button>
+              )}
             </div>
           )}
 

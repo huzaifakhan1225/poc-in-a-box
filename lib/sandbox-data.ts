@@ -234,10 +234,16 @@ export interface ComplianceControl {
 }
 
 export function getSandboxData(profile: SandboxProfile) {
-  const base = industryProfiles[profile.industry];
+  const industryInput = profile?.industry || "";
+  const industryKey = (Object.keys(industryProfiles) as Industry[]).find(
+    (key) => key.toLowerCase() === industryInput.toLowerCase()
+  ) || "Tech";
 
-  const mttr = profile.persona === "SOC Analyst" ? "18 min" :
-    profile.persona === "CISO" ? "24 min" : "31 min";
+  const base = industryProfiles[industryKey];
+
+  const personaInput = profile?.persona || "";
+  const mttr = personaInput === "SOC Analyst" ? "18 min" :
+    personaInput === "CISO" ? "24 min" : "31 min";
 
   const riskScore = 100 - base.complianceScore;
 
@@ -272,8 +278,8 @@ export function getSandboxData(profile: SandboxProfile) {
     ...base,
     mttr,
     riskScore,
-    persona: profile.persona,
-    mainChallenge: profile.mainChallenge,
+    persona: personaInput,
+    mainChallenge: profile?.mainChallenge || "",
     automationPlaybooks,
   };
 }

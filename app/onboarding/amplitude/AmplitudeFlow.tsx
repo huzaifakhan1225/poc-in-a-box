@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Shield, Check, ChevronRight, AlertTriangle, ArrowRight,
   Monitor, Server, Activity, Layers, Zap, Loader2,
+  Users, Mail, Link2, Copy, CheckCircle,
 } from "lucide-react";
 import InfraViz from "../InfraViz";
 import AgentBadge from "@/components/AgentBadge";
@@ -464,7 +465,19 @@ function Stage0({ onStart }: { onStart: () => void }) {
   );
 }
 
-// ── Stage 1: Customize Environment ───────────────────────────────────────────
+interface Stage1Props {
+  answers: { industry: string; orgSize: string; title: string; mainGoal: string[] };
+  setAnswers: React.Dispatch<React.SetStateAction<{ industry: string; orgSize: string; title: string; mainGoal: string[] }>>;
+  onNext: () => void;
+  onBack: () => void;
+  saving: boolean;
+  caseId: string | null;
+  setCaseId: (id: string | null) => void;
+  isDelegated: boolean;
+  setIsDelegated: (v: boolean) => void;
+  teammateEmail: string | null;
+  setTeammateEmail: (v: string | null) => void;
+}
 
 function Stage1({
   answers,
@@ -472,16 +485,34 @@ function Stage1({
   onNext,
   onBack,
   saving,
-}: {
-  answers: { industry: string; orgSize: string; title: string; mainGoal: string[] };
-  setAnswers: React.Dispatch<React.SetStateAction<{ industry: string; orgSize: string; title: string; mainGoal: string[] }>>;
-  onNext: () => void;
-  onBack: () => void;
-  saving: boolean;
-}) {
+  caseId,
+  setCaseId,
+  isDelegated,
+  setIsDelegated,
+  teammateEmail,
+  setTeammateEmail,
+}: Stage1Props) {
   const [qIdx, setQIdx]           = useState(0);
   const [direction, setDirection] = useState(1);
   const [ctaClicked, setCtaClicked] = useState(false);
+
+  // Delegation state
+  const [showDelegation, setShowDelegation] = useState(false);
+  const [showInviteForm, setShowInviteForm] = useState(false);
+  const [inviteSuccess, setInviteSuccess] = useState(false);
+  const [teammateName, setTeammateName] = useState("");
+  const [localTeammateEmail, setLocalTeammateEmail] = useState("");
+  const [inviteLink, setInviteLink] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [generatingInvite, setGeneratingInvite] = useState(false);
+  const [inviteError, setInviteError] = useState("");
+
+  const EXECUTIVE_TITLES = [
+    "CEO", "CISO", "Founder", "Co-Founder", 
+    "Information Security Manager", "IT Security Manager", "Cybersecurity Manager"
+  ];
+
+  const isExecutiveTitleSelected = EXECUTIVE_TITLES.includes(answers.title);
 
   const answeredCount = [
     !!answers.industry,
@@ -508,6 +539,61 @@ function Stage1({
     setAnswers((a) => ({ ...a, [field]: value }));
     setTimeout(() => { setDirection(1); setQIdx((i) => i + 1); }, 320);
   }
+
+  const handleTitleNext = () => {
+    if (isExecutiveTitleSelected) {
+      setShowDelegation(true);
+    } else {
+      advance();
+    }
+  };
+
+  const handleGenerateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!localTeammateEmail || !localTeammateEmail.includes("@")) {
+      setInviteError("Please enter a valid email address.");
+      return;
+    }
+    setInviteError("");
+    setGeneratingInvite(true);
+
+    try {
+      // 1. Create or get case
+      const caseRes = await fetch("/api/onboarding/case", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const caseData = await caseRes.json();
+      if (!caseRes.ok) throw new Error(caseData.error || "Failed to create/fetch onboarding case");
+      
+      const newCaseId = caseData.case.id;
+      setCaseId(newCaseId);
+
+      // 2. Generate invite
+      const inviteRes = await fetch("/api/onboarding/case/invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: localTeammateEmail, name: teammateName }),
+      });
+      const inviteData = await inviteRes.json();
+      if (!inviteRes.ok) throw new Error(inviteData.error || "Failed to generate invite token");
+
+      setInviteLink(inviteData.inviteLink);
+      setTeammateEmail(localTeammateEmail);
+      setIsDelegated(true);
+      setInviteSuccess(true);
+    } catch (err: any) {
+      setInviteError(err.message || "Something went wrong generating the invite.");
+    } finally {
+      setGeneratingInvite(false);
+    }
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(inviteLink);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   const cardCls = (sel: boolean) =>
     `px-4 py-3 rounded-xl border text-sm font-medium transition-all cursor-pointer text-left ${
@@ -575,7 +661,7 @@ function Stage1({
             <AnimatePresence>
               {answers.title && (
                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                  <button onClick={advance} className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition-all">
+                  <button onClick={handleTitleNext} className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition-all">
                     Next <ArrowRight className="w-4 h-4" />
                   </button>
                 </motion.div>
@@ -608,7 +694,15 @@ function Stage1({
             })}
           </div>
           <div className="flex items-center gap-3 mt-5">
-            <BackBtn />
+            <button onClick={() => {
+              if (isExecutiveTitleSelected) {
+                setShowDelegation(true);
+              } else {
+                goBack();
+              }
+            }} className="px-5 py-2.5 rounded-xl border border-white/10 text-slate-400 hover:text-white hover:border-white/20 text-sm font-medium transition-all">
+              Back
+            </button>
             <AnimatePresence>
               {answers.mainGoal.length > 0 && (
                 <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
@@ -631,26 +725,190 @@ function Stage1({
     <motion.div key="s1" variants={stageVariants} initial="initial" animate="animate" exit="exit" className="flex h-full">
 
       {/* Left: questions */}
-      <div className="flex-1 flex flex-col px-10 py-10 border-r border-white/5">
+      <div className="flex-1 flex flex-col px-10 py-10 border-r border-white/5 overflow-y-auto">
         <div className="shrink-0">
           <p className="text-xs font-semibold text-blue-400 tracking-widest uppercase mb-2">WELCOME TO COGNNA</p>
           <h1 className="text-2xl font-bold text-white mb-1">Let's personalize your Security Operations Center</h1>
           <p className="text-slate-400 text-sm">We'll generate a realistic security environment tailored to your organization.</p>
-          <div className="flex items-center gap-1.5 mt-5">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className={`rounded-full transition-all duration-300 ${
-                i === qIdx ? "w-6 h-1.5 bg-blue-500" : i < qIdx ? "w-1.5 h-1.5 bg-blue-500/50" : "w-1.5 h-1.5 bg-white/10"
-              }`} />
-            ))}
-          </div>
+          {!showDelegation && (
+            <div className="flex items-center gap-1.5 mt-5">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className={`rounded-full transition-all duration-300 ${
+                  i === qIdx ? "w-6 h-1.5 bg-blue-500" : i < qIdx ? "w-1.5 h-1.5 bg-blue-500/50" : "w-1.5 h-1.5 bg-white/10"
+                }`} />
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="mt-8 w-full max-w-lg">
-          <AnimatePresence mode="wait" custom={direction}>
-            <motion.div key={qIdx} custom={direction} variants={qVariants} initial="enter" animate="center" exit="exit">
-              <p className="text-base font-semibold text-slate-200 mb-5">{currentQ.label}</p>
-              {currentQ.node}
-            </motion.div>
+          <AnimatePresence mode="wait">
+            {showDelegation ? (
+              <motion.div
+                key="delegation-root"
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -15 }}
+                transition={{ duration: 0.3 }}
+                className="space-y-5"
+              >
+                {!showInviteForm ? (
+                  <div className="space-y-4">
+                    <h3 className="text-base font-semibold text-white">Delegation Option</h3>
+                    <p className="text-sm text-slate-400 leading-relaxed font-normal">
+                      Some technical questions (such as connecting AWS/Azure clouds, linking local directory servers, or configuring endpoint logs) might be better answered by your technical lead, CTO, or security architect.
+                    </p>
+                    <div className="flex flex-col gap-3 pt-2">
+                      <button
+                        onClick={() => {
+                          setShowInviteForm(true);
+                          setInviteSuccess(false);
+                        }}
+                        className="w-full text-left p-4 rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/15 transition-all flex items-start gap-3.5 group cursor-pointer"
+                      >
+                        <Users className="w-5 h-5 text-blue-400 mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-sm font-semibold text-white group-hover:text-blue-300 transition-colors">Invite a Technical Teammate</p>
+                          <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                            Generate a secure invite link to send to your CTO or developer. They will configure the technical infrastructure while you continue.
+                          </p>
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setShowDelegation(false);
+                          advance();
+                        }}
+                        className="w-full text-left p-4 rounded-xl border border-white/8 bg-white/3 hover:bg-white/5 transition-all flex items-start gap-3.5 group cursor-pointer"
+                      >
+                        <Shield className="w-5 h-5 text-slate-400 mt-0.5 shrink-0" />
+                        <div>
+                          <p className="text-sm font-semibold text-white group-hover:text-slate-200 transition-colors">I will configure everything myself</p>
+                          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                            You will answer all business, operational, and technical infrastructure questions yourself.
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => setShowDelegation(false)}
+                      className="text-xs text-slate-500 hover:text-slate-300 transition-colors pt-2 block cursor-pointer"
+                    >
+                      ← Back to Title
+                    </button>
+                  </div>
+                ) : !inviteSuccess ? (
+                  <form onSubmit={handleGenerateInvite} className="space-y-4">
+                    <h3 className="text-base font-semibold text-white">Invite Technical Teammate</h3>
+                    <p className="text-xs text-slate-500 leading-relaxed">
+                      Enter your teammate's email and name to generate a secure authentication link.
+                    </p>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-xs font-semibold text-slate-400 block mb-1">Teammate Email <span className="text-red-400">*</span></label>
+                        <input
+                          type="email"
+                          required
+                          value={localTeammateEmail}
+                          onChange={(e) => setLocalTeammateEmail(e.target.value)}
+                          placeholder="cto@yourcompany.com"
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/40 text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-xs font-semibold text-slate-400 block mb-1">Teammate Name (Optional)</label>
+                        <input
+                          type="text"
+                          value={teammateName}
+                          onChange={(e) => setTeammateName(e.target.value)}
+                          placeholder="Ahmed"
+                          className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-white placeholder-slate-600 focus:outline-none focus:border-blue-500/40 text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    {inviteError && <p className="text-xs text-red-400">{inviteError}</p>}
+
+                    <div className="flex items-center gap-3 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => setShowInviteForm(false)}
+                        className="px-5 py-2.5 rounded-xl border border-white/10 text-slate-400 hover:text-white text-sm font-medium transition-all"
+                      >
+                        Back
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={generatingInvite}
+                        className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+                      >
+                        {generatingInvite ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Generating link...
+                          </>
+                        ) : (
+                          "Generate Link"
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="space-y-4">
+                    <div className="w-10 h-10 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center mb-1">
+                      <CheckCircle className="w-5 h-5 text-green-400" />
+                    </div>
+                    <h3 className="text-base font-semibold text-white">Invite Link Generated!</h3>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Copy the unique, secure link below and share it with your teammate. They will configure the technical infrastructure.
+                    </p>
+
+                    <div className="flex gap-2 bg-white/5 border border-white/10 rounded-xl p-3 items-center">
+                      <span className="text-xs font-mono text-slate-400 select-all truncate flex-1">{inviteLink}</span>
+                      <button
+                        type="button"
+                        onClick={copyToClipboard}
+                        className="flex items-center gap-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-500/20 px-3 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        {copied ? "Copied!" : "Copy"}
+                      </button>
+                    </div>
+
+                    <div className="flex flex-col gap-2 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowDelegation(false);
+                          setShowInviteForm(false);
+                          setInviteSuccess(false);
+                          advance();
+                        }}
+                        className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-all shadow-md text-center cursor-pointer"
+                      >
+                        Continue Experience Now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowInviteForm(false);
+                          setInviteSuccess(false);
+                        }}
+                        className="text-xs text-slate-600 hover:text-slate-400 transition-colors text-center py-1.5 cursor-pointer"
+                      >
+                        Replace teammate / Invite again
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            ) : (
+              <motion.div key={qIdx} custom={direction} variants={qVariants} initial="enter" animate="center" exit="exit">
+                <p className="text-base font-semibold text-slate-200 mb-5">{currentQ.label}</p>
+                {currentQ.node}
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
       </div>
@@ -3110,8 +3368,31 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
   const lastSavedProgressRef = useRef("");
   const completedRef = useRef(false);
 
+  // Shared Onboarding Case states
+  const [caseId, setCaseId] = useState<string | null>(null);
+  const [isDelegated, setIsDelegated] = useState(false);
+  const [teammateEmail, setTeammateEmail] = useState<string | null>(null);
+  const [technicalStatus, setTechnicalStatus] = useState<"pending" | "completed">("completed");
+
   const session = buildSessionConfig(answers, selectedAssets);
 
+  // Fetch current case context on mount
+  useEffect(() => {
+    if (isPreview) return;
+    fetch("/api/onboarding/case/current")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.case) {
+          setCaseId(d.case.id);
+          setIsDelegated(d.case.status === "delegated" || d.case.status === "technical_pending");
+          if (d.teammateEmail) setTeammateEmail(d.teammateEmail);
+          if (d.technicalStatus) setTechnicalStatus(d.technicalStatus);
+        }
+      })
+      .catch(() => {});
+  }, [isPreview]);
+
+  // Sync answers and assets to user journey and onboarding case
   useEffect(() => {
     if (isPreview || stageIndex < -1) return;
 
@@ -3125,6 +3406,7 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
     if (serialized === lastSavedProgressRef.current) return;
     lastSavedProgressRef.current = serialized;
 
+    // 1. Save standard journey tracking progress
     fetch(`/api/user/journey/${assignmentId}/step`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3135,12 +3417,28 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
         value: progressValue,
       }),
     }).catch(() => {});
-  }, [answers, assignmentId, email, isPreview, selectedAssets, showDebrief, stageIndex]);
 
+    // 2. Save case-scoped response
+    if (caseId) {
+      fetch(`/api/onboarding/case/${caseId}/response`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          section: "business",
+          step_index: stageIndex + 1,
+          field_id: AMPLITUDE_PROGRESS_FIELD,
+          value: progressValue,
+        }),
+      }).catch(() => {});
+    }
+  }, [answers, assignmentId, email, isPreview, selectedAssets, showDebrief, stageIndex, caseId]);
+
+  // Complete onboarding flow
   useEffect(() => {
     if (isPreview || stageIndex !== 5 || completedRef.current) return;
     completedRef.current = true;
 
+    // 1. Complete journey
     fetch(`/api/user/journey/${assignmentId}/complete`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3148,7 +3446,16 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
     }).catch(() => {
       completedRef.current = false;
     });
-  }, [assignmentId, email, isPreview, stageIndex]);
+
+    // 2. Complete business section in case
+    if (caseId) {
+      fetch(`/api/onboarding/case/${caseId}/complete-section`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ section: "business" }),
+      }).catch(() => {});
+    }
+  }, [assignmentId, email, isPreview, stageIndex, caseId]);
 
   function advanceWithTransition(nextStage: number) {
     setTransitionKey(nextStage - 1);
@@ -3168,6 +3475,14 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email, step_index: 0, field_id: "environment_config", value: answers }),
         });
+
+        if (caseId) {
+          await fetch(`/api/onboarding/case/${caseId}/response`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ section: "business", step_index: 0, field_id: "environment_config", value: answers }),
+          });
+        }
       } finally {
         setSaving(false);
       }
@@ -3185,9 +3500,9 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
   return (
     <div className="h-screen bg-[#080c14] flex flex-col overflow-hidden">
       {!isDashboard && (
-        <header className="shrink-0 border-b border-white/5 px-6 py-4 flex items-center gap-2">
+        <header className="shrink-0 border-b border-white/5 px-6 py-4 flex items-center gap-2 text-white">
           <Shield className="w-4 h-4 text-blue-400" />
-          <span className="font-bold text-sm tracking-tight text-white">COGNNA</span>
+          <span className="font-bold text-sm tracking-tight">COGNNA</span>
         </header>
       )}
 
@@ -3210,8 +3525,20 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
             ) : stageIndex === -1 ? (
               <Stage0 key="s0" onStart={() => setStageIndex(0)} />
             ) : stageIndex === 0 ? (
-              <Stage1 key="s1" answers={answers} setAnswers={setAnswers}
-                onNext={advanceFromStage1} onBack={() => setStageIndex(-1)} saving={saving} />
+              <Stage1
+                key="s1"
+                answers={answers}
+                setAnswers={setAnswers}
+                onNext={advanceFromStage1}
+                onBack={() => setStageIndex(-1)}
+                saving={saving}
+                caseId={caseId}
+                setCaseId={setCaseId}
+                isDelegated={isDelegated}
+                setIsDelegated={setIsDelegated}
+                teammateEmail={teammateEmail}
+                setTeammateEmail={setTeammateEmail}
+              />
             ) : stageIndex === 1 ? (
               <Stage2 key="s2" selected={selectedAssets} setSelected={setSelectedAssets}
                 deploying={deployingAsset} setDeploying={setDeployingAsset}
