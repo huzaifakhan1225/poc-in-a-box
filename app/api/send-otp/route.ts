@@ -8,14 +8,46 @@ export async function POST(req: NextRequest) {
   if ("response" in tenantResult) return tenantResult.response;
   const { tenant } = tenantResult;
 
-  const { email } = await req.json();
+  const { email, flow } = await req.json();
+  const normalizedEmail = String(email ?? "").toLowerCase().trim();
 
-  if (!email || !email.includes("@")) {
+  if (!normalizedEmail || !normalizedEmail.includes("@")) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }
 
+  // Enforce flow checks
+  if (flow === "signup") {
+    const { data: existingLead } = await supabase
+      .from("leads")
+      .select("id, completed_at")
+      .eq("tenant_id", tenant.id)
+      .eq("email", normalizedEmail)
+      .maybeSingle();
+
+    if (existingLead && existingLead.completed_at) {
+      return NextResponse.json(
+        { error: "This email is already registered. Please sign in instead." },
+        { status: 400 }
+      );
+    }
+  } else if (flow === "signin") {
+    const { data: existingLead } = await supabase
+      .from("leads")
+      .select("id")
+      .eq("tenant_id", tenant.id)
+      .eq("email", normalizedEmail)
+      .maybeSingle();
+
+    if (!existingLead) {
+      return NextResponse.json(
+        { error: "No account found with this email. Please sign up first." },
+        { status: 400 }
+      );
+    }
+  }
+
   const code = Math.floor(100000 + Math.random() * 900000).toString();
-  setOTP(email, code, tenant.id);
+  setOTP(normalizedEmail, code, tenant.id);
 
   const emailHtml = `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; background: #080c14; color: #f1f5f9; padding: 48px 40px; border-radius: 16px;">
@@ -44,12 +76,15 @@ export async function POST(req: NextRequest) {
   await supabase.from("leads").upsert(
     {
       tenant_id: tenant.id,
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       otp_sent_at: new Date().toISOString(),
       email_content: emailHtml,
     },
     { onConflict: "tenant_id,email", ignoreDuplicates: false }
   );
+
+  let emailStatus: "sent" | "failed" = "sent";
+  let emailError: string | undefined;
 
   if (process.env.RESEND_API_KEY) {
     try {
@@ -58,21 +93,36 @@ export async function POST(req: NextRequest) {
 
       const { error } = await resend.emails.send({
         from: "COGNNA <noreply@resend.cognna.co>",
-        to: email,
+        to: normalizedEmail,
         subject: `${code} is your COGNNA verification code`,
         html: emailHtml,
       });
 
       if (error) {
         console.error("[Resend error]", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        emailStatus = "failed";
+        emailError = error.message;
       }
     } catch (err) {
       console.error("[Resend exception]", err);
-      return NextResponse.json({ error: "Failed to send email" }, { status: 500 });
+      emailStatus = "failed";
+      emailError = err instanceof Error ? err.message : String(err);
     }
   } else {
-    console.log(`[OTP] Code for ${email}: ${code}`);
+    console.log(`[OTP] Code for ${normalizedEmail}: ${code}`);
+  }
+
+  await supabase.from("admin_email_logs").insert({
+    tenant_id: tenant.id,
+    recipient_email: normalizedEmail,
+    email_type: "otp",
+    email_content: emailHtml,
+    status: emailStatus,
+    ...(emailError && { error_message: emailError }),
+  });
+
+  if (emailStatus === "failed") {
+    return NextResponse.json({ error: emailError || "Failed to send email" }, { status: 500 });
   }
 
   return withTenantCookie(NextResponse.json({ success: true, tenant }), tenant);

@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:setup": "node scripts/db-setup.js",
+    "db:verify": "node scripts/db-verify.js"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

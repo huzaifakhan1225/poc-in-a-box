@@ -106,37 +106,58 @@ export async function POST(req: NextRequest) {
 
   const inviteLink = `${process.env.NEXT_PUBLIC_URL || "http://localhost:3000"}/onboarding/invite?token=${inviteToken}${tenantResult.tenant.slug ? `&tenant=${tenantResult.tenant.slug}` : ""}`;
 
+  const emailHtml = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; background: #080c14; color: #f1f5f9; padding: 48px 40px; border-radius: 16px;">
+      <h1 style="font-size: 22px; font-weight: 700; margin: 0 0 16px; color: #f1f5f9;">Technical Onboarding Invite</h1>
+      <p style="color: #94a3b8; line-height: 1.6; margin: 0 0 24px; font-size: 15px;">
+        You have been invited to complete the technical onboarding for ${activeCase.company_name || "your company"}.
+      </p>
+      <div style="text-align: center; margin-bottom: 24px;">
+        <a href="${inviteLink}" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Complete Technical Onboarding</a>
+      </div>
+      <p style="color: #475569; font-size: 12px; margin: 0;">
+        Or copy and paste this link: ${inviteLink}
+      </p>
+    </div>
+  `;
+
+  let emailStatus: "sent" | "failed" = "sent";
+  let emailError: string | undefined;
+
   // Optionally send email via Resend
   if (process.env.RESEND_API_KEY) {
     try {
       const { Resend } = await import("resend");
       const resend = new Resend(process.env.RESEND_API_KEY);
 
-      const emailHtml = `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; background: #080c14; color: #f1f5f9; padding: 48px 40px; border-radius: 16px;">
-          <h1 style="font-size: 22px; font-weight: 700; margin: 0 0 16px; color: #f1f5f9;">Technical Onboarding Invite</h1>
-          <p style="color: #94a3b8; line-height: 1.6; margin: 0 0 24px; font-size: 15px;">
-            You have been invited to complete the technical onboarding for ${activeCase.company_name || "your company"}.
-          </p>
-          <div style="text-align: center; margin-bottom: 24px;">
-            <a href="${inviteLink}" style="display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Complete Technical Onboarding</a>
-          </div>
-          <p style="color: #475569; font-size: 12px; margin: 0;">
-            Or copy and paste this link: ${inviteLink}
-          </p>
-        </div>
-      `;
-
-      await resend.emails.send({
+      const { error: resendError } = await resend.emails.send({
         from: "COGNNA <noreply@resend.cognna.co>",
         to: teammateEmail,
         subject: `Complete technical onboarding for ${activeCase.company_name || "COGNNA"}`,
         html: emailHtml,
       });
+
+      if (resendError) {
+        emailStatus = "failed";
+        emailError = resendError.message;
+        console.error("[Invite Email send failed]", resendError);
+      }
     } catch (err) {
-      console.error("[Invite Email send failed]", err);
+      emailStatus = "failed";
+      emailError = err instanceof Error ? err.message : String(err);
+      console.error("[Invite Email send exception]", err);
     }
   }
+
+  // Insert into admin_email_logs
+  await supabase.from("admin_email_logs").insert({
+    tenant_id: tenant.id,
+    recipient_email: teammateEmail,
+    email_type: "teammate_invite",
+    email_content: emailHtml,
+    status: emailStatus,
+    ...(emailError && { error_message: emailError }),
+  });
 
   return NextResponse.json({
     success: true,

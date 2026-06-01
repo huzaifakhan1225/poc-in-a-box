@@ -26,9 +26,24 @@ function fmt(iso: string) {
 }
 
 function EmailTypeLabel({ type }: { type: string }) {
-  const labels: Record<string, string> = { welcome: "Welcome" };
+  const labels: Record<string, string> = {
+    welcome: "Welcome",
+    password_reset: "Password Reset",
+    otp: "OTP Code",
+    teammate_invite: "Teammate Invite",
+  };
+
+  const styleMap: Record<string, string> = {
+    welcome: "bg-blue-500/10 text-blue-400 border-blue-500/20",
+    password_reset: "bg-amber-500/10 text-amber-400 border-amber-500/20",
+    otp: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+    teammate_invite: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
+  };
+
+  const styleClass = styleMap[type] || "bg-slate-500/10 text-slate-400 border-slate-500/20";
+
   return (
-    <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">
+    <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${styleClass}`}>
       {labels[type] ?? type}
     </span>
   );
