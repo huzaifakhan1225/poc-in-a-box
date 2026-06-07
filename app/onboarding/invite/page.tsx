@@ -154,8 +154,11 @@ export default function InviteLandingPage() {
         localStorage.setItem("cognna_email", emailInput.trim());
       }
 
-      // Redirect teammate to the technical-only onboarding section
-      router.push(`/onboarding/technical?caseId=${inviteContext?.caseId}${t ? `&tenant=${t}` : ""}`);
+      // Redirect teammate to the main journey starting at Connect Assets
+      const params = new URLSearchParams();
+      if (t) params.set("tenant", t);
+      params.set("startStage", "1");
+      router.push(`/onboarding?${params.toString()}`);
     } catch (err: any) {
       setError(err.message || "Failed to verify code. Please try again.");
       setOtp(["", "", "", "", "", ""]);

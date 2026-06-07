@@ -27,7 +27,7 @@ const SECTIONS: ReportSection[] = [
       { label: "Observed Threats", value: "8",   highlight: true },
       { label: "Critical",         value: "4",   highlight: true },
       { label: "High",             value: "2"   },
-      { label: "Closed",           value: "8/8", highlight: false },
+      { label: "All Closed",       value: "8/8", highlight: false },
     ],
     pills: [
       { label: "Critical 50%", color: [240, 74, 74] },
@@ -62,7 +62,7 @@ const SECTIONS: ReportSection[] = [
       { label: "Monitored Assets", value: "5",       highlight: true },
       { label: "Inactive Assets",  value: "12"      },
       { label: "Logs Ingested",    value: "10.0 GB" },
-      { label: "Asset Types",      value: "9 total" },
+      { label: "Asset Types",      value: "9"       },
     ],
     pills: [
       { label: "Linux 4",       color: [249, 115, 22] },
@@ -94,16 +94,16 @@ const SECTIONS: ReportSection[] = [
     sub: "CVE & software risk summary",
     color: [248, 124, 61],
     kpis: [
-      { label: "CVEs Detected",  value: "Active scan" },
+      { label: "CVEs Detected",  value: "19" },
       { label: "Affected Host",  value: "Cognna-PoC"  },
-      { label: "Critical Pkgs",  value: "4"            },
-      { label: "Top Severity",   value: "High"         },
+      { label: "Critical Pkgs",  value: "1"            },
+      { label: "Top Severity",   value: "Critical"     },
     ],
     pills: [
-      { label: "linux-kernel", color: [240, 74, 74] },
-      { label: "libc6",        color: [249, 115, 22] },
-      { label: "chromium",     color: [251, 191, 36] },
-      { label: "grub2",        color: [155, 123, 255] },
+      { label: "samba",        color: [240, 74, 74] },
+      { label: "linux-kernel", color: [249, 115, 22] },
+      { label: "openssh",      color: [34, 217, 138] },
+      { label: "nginx",        color: [107, 114, 128] },
     ],
     lastGen: "Jun 30, 2025",
   },
@@ -117,7 +117,8 @@ function sectionsForType(type: ReportType): ReportSection[] {
 export async function generatePDF(
   reportType: ReportType,
   period: string,
-  orgName = "Mamlaka_Corp"
+  orgName = "ACME",
+  triggerDownload = true
 ): Promise<string> {
   const { jsPDF } = await import("jspdf");
 
@@ -326,6 +327,365 @@ export async function generatePDF(
     addPageFooter(pageCount, pageCount); // will fix total later
   }
 
+  if (reportType === "Vulnerability Management" || reportType === "All Reports (Combined)") {
+    // ── PAGE: DISCOVERED SOFTWARE LIST ──────────────────────────────────────────
+    doc.addPage();
+    pageCount++;
+    
+    // Page title bar
+    fillRect(0, 0, W, 12, 240, 244, 252);
+    txt("Vulnerability Management — Software List", margin, 8, 8, 60, 70, 90, "normal");
+    // right side decorative strip
+    fillRect(W - 6, 0, 6, 297, 59, 130, 246);
+
+    txt("Discovered Software List", margin, 24, 12, 15, 23, 42, "bold");
+    txt("All software packages scanned and identified on the host system.", margin, 29, 8, 100, 116, 139, "normal");
+
+    // Table Headers
+    const swHeaders = ["Software", "Version", "Vendor", "Severity", "CVE Count", "Host"];
+    const swColWidths = [32, 20, 32, 30, 24, 30]; // Sum: 168 mm (fits within contentW = 178 mm)
+    let curX = margin;
+    const swY = 38;
+
+    // Draw header background
+    fillRect(margin, swY, contentW, 7, 240, 244, 252);
+    doc.setDrawColor(215, 220, 235);
+    doc.setLineWidth(0.2);
+    doc.rect(margin, swY, contentW, 7);
+
+    swHeaders.forEach((h, hi) => {
+      txt(h, curX + 3, swY + 5, 7.5, 60, 70, 90, "bold");
+      curX += swColWidths[hi];
+    });
+
+    const realSoftwareRows = [
+      { name: "Samba", version: "2.10.0", vendor: "Samba Org", severity: "Critical", cves: 19, host: "Cognna-PoC" },
+      { name: "Linux Kernel", version: "5.15.0", vendor: "Linux Foundation", severity: "High", cves: 3, host: "Cognna-PoC" },
+      { name: "OpenSSH", version: "8.9p1", vendor: "OpenBSD", severity: "Low", cves: 1, host: "Cognna-PoC" },
+      { name: "nginx", version: "1.18.0", vendor: "F5 NGINX", severity: "None", cves: 0, host: "Cognna-PoC" }
+    ];
+
+    realSoftwareRows.forEach((row, ri) => {
+      const rowY = swY + 7 + ri * 8;
+      // alternate background row
+      if (ri % 2 === 1) {
+        fillRect(margin, rowY, contentW, 8, 248, 250, 254);
+      }
+      doc.setDrawColor(230, 234, 244);
+      doc.line(margin, rowY + 8, W - margin, rowY + 8);
+
+      let colX = margin;
+      
+      // Col 1: Software
+      txt(row.name, colX + 3, rowY + 5.5, 8, 15, 23, 42, "bold");
+      colX += swColWidths[0];
+
+      // Col 2: Version
+      txt(row.version, colX + 3, rowY + 5.5, 8, 60, 70, 90, "normal");
+      colX += swColWidths[1];
+
+      // Col 3: Vendor
+      txt(row.vendor, colX + 3, rowY + 5.5, 8, 100, 116, 139, "normal");
+      colX += swColWidths[2];
+
+      // Col 4: Severity Badge
+      const sev = row.severity;
+      const mColors: Record<string, [number, number, number]> = {
+        Critical: [240, 74, 74],
+        High:     [248, 124, 61],
+        Medium:   [245, 200, 66],
+        Low:      [34, 217, 138],
+        None:     [107, 114, 128],
+      };
+      const [r, g, b] = mColors[sev] ?? [100, 110, 120];
+      doc.setFillColor(r, g, b);
+      doc.roundedRect(colX + 3, rowY + 2, 22, 4.5, 1, 1, "F");
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(colX + 3.2, rowY + 2.2, 21.6, 4.1, 0.9, 0.9, "F");
+      txt(sev !== "None" ? `~ ${sev}` : sev, colX + 14, rowY + 5.2, 6.5, r, g, b, "bold", "center");
+      colX += swColWidths[3];
+
+      // Col 5: CVE Count
+      txt(row.cves.toString(), colX + 3, rowY + 5.5, 8, 60, 70, 90, "normal");
+      colX += swColWidths[4];
+
+      // Col 6: Host
+      txt(row.host, colX + 3, rowY + 5.5, 8, 60, 70, 90, "normal");
+    });
+
+    addPageFooter(pageCount, pageCount);
+
+    // ── PAGE: DISCOVERED VULNERABILITIES ──────────────────────────────────────
+    doc.addPage();
+    pageCount++;
+
+    fillRect(0, 0, W, 12, 240, 244, 252);
+    txt("Vulnerability Management — Discovered Vulnerabilities", margin, 8, 8, 60, 70, 90, "normal");
+    fillRect(W - 6, 0, 6, 297, 59, 130, 246);
+
+    txt("Discovered Vulnerabilities list", margin, 24, 12, 15, 23, 42, "bold");
+    txt("List of identified CVEs affecting the system configurations.", margin, 29, 8, 100, 116, 139, "normal");
+
+    const vulnHeaders = ["CVE ID", "Version", "Severity", "CVE Description", "Affected Host", "Discovery Time"];
+    const vulnColWidths = [24, 16, 22, 60, 26, 30]; // Sum: 178 mm = contentW
+    const vulnY = 38;
+
+    // Draw header background
+    fillRect(margin, vulnY, contentW, 7, 240, 244, 252);
+    doc.setDrawColor(215, 220, 235);
+    doc.setLineWidth(0.2);
+    doc.rect(margin, vulnY, contentW, 7);
+
+    let vCurX = margin;
+    vulnHeaders.forEach((h, hi) => {
+      txt(h, vCurX + 2, vulnY + 5, 7.5, 60, 70, 90, "bold");
+      vCurX += vulnColWidths[hi];
+    });
+
+    const realVulnRows = [
+      {
+        cve: "CVE-2017-7494",
+        version: "2.10.0",
+        severity: "Critical",
+        desc: "Samba since version 3.5.0 and before 4.6.4, 4.5.10 and 4.4.14 is vulnerable to remote code execution vulnerability, allowing a malicious client to upload a shared library to a writable share, and",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2020-25717",
+        version: "2.10.0",
+        severity: "High",
+        desc: "A flaw was found in the way Samba maps domain users to local users. An authenticated attacker could use this flaw to cause possible privilege escalation.",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2021-20254",
+        version: "2.10.0",
+        severity: "High",
+        desc: "A flaw was found in samba. The Samba smbd file server must map Windows group identities (SIDs) into unix group ids (gids). The code that performs this had a flaw that could allow it to read data",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2017-12150",
+        version: "2.10.0",
+        severity: "High",
+        desc: "It was found that samba before 4.4.16, 4.5.x before 4.5.14, and 4.6.x before 4.6.8 did not enforce \"SMB signing\" when certain configuration options were enabled. A remote attacker could",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2018-10858",
+        version: "2.10.0",
+        severity: "High",
+        desc: "A heap-buffer overflow was found in the way samba clients processed extra long filename in a directory listing. A malicious samba server could use this flaw to cause arbitrary code execution on",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2017-12163",
+        version: "2.10.0",
+        severity: "High",
+        desc: "An information leak flaw was found in the way SMB1 protocol was implemented by Samba before 4.4.16, 4.5.x before 4.5.14, and 4.6.x before 4.6.8. A malicious client could use this flaw",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2017-15275",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Samba before 4.7.3 might allow remote attackers to obtain sensitive information by leveraging failure of the server to clear allocated heap memory.",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2010-0728",
+        version: "2.10.0",
+        severity: "High",
+        desc: "smbd in Samba 3.3.11, 3.4.6, and 3.5.0, when libcap support is enabled, runs with the CAP_DAC_OVERRIDE capability, which allows remote authenticated users to bypass intended",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2020-10745",
+        version: "2.10.0",
+        severity: "High",
+        desc: "A flaw was found in all Samba versions before 4.10.17, before 4.11.11 and before 4.12.4 in the way it processed NetBios over TCP/IP. This flaw allows a remote attacker could to cause the",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2007-5398",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Stack-based buffer overflow in the reply_netbios_packet function in nmbd/nmbd_packets.c in nmbd in Samba 3.0.0 through 3.0.26a, when operating as a WINS",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2007-2444",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Logic error in the SID/Name translation functionality in smbd in Samba 3.0.23d through 3.0.25pre2 allows local users to gain temporary privileges and execute SMB/CIFS protocol",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2010-3069",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Stack-based buffer overflow in the (1) sid_parse and (2) dom_sid_parse functions in Samba before 3.5.5 allows remote attackers to cause a denial of service (crash) and possibly execute arbitrary",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2009-1886",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Multiple format string vulnerabilities in client/client.c in smbclient in Samba 3.2.0 through 3.2.12 might allow context-dependent attackers to execute arbitrary code via format string",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2016-2118",
+        version: "2.10.0",
+        severity: "High",
+        desc: "The MS-SAMR and MS-LSAD protocol implementations in Samba 3.x and 4.x before 4.2.11, 4.3.x before 4.3.8, and 4.4.x before 4.4.2 mishandle DCERPC connections, which allows",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2007-4572",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Stack-based buffer overflow in nmbd in Samba 3.0.0 through 3.0.26a, when configured as a Primary or Backup Domain controller, allows remote attackers to execute arbitrary code via crafted GETDC mailslot requests.",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2008-1105",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Heap-based buffer overflow in the receive_smb_raw function in util/sock.c in Samba 3.0.0 through 3.0.29 allows remote attackers to execute arbitrary code via a crafted SMB",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2015-5252",
+        version: "2.10.0",
+        severity: "High",
+        desc: "vfs.c in smbd in Samba 3.x and 4.x before 4.1.22, 4.2.x before 4.2.7, and 4.3.x before 4.3.3, when share names with certain substring relationships exist, allows remote attackers to bypass intended",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2015-5370",
+        version: "2.10.0",
+        severity: "High",
+        desc: "Samba 3.x and 4.x before 4.2.11, 4.3.x before 4.3.8, and 4.4.x before 4.4.2 does not properly implement the DCE-RPC layer, which allows remote attackers to perform protocol-downgrade",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      },
+      {
+        cve: "CVE-2012-1182",
+        version: "2.10.0",
+        severity: "High",
+        desc: "The RPC code generator in Samba 3.x before 3.4.16, 3.5.x before 3.5.14, and 3.6.x before 3.6.4 does not implement validation of an array length in a manner consistent with validation of array",
+        host: "Cognna-PoC",
+        time: "Jun 28, 2025, 04:58 AM"
+      }
+    ];
+
+    let rowY = vulnY + 7;
+    const rowH = 12;
+
+    realVulnRows.forEach((row, ri) => {
+      // If we go near the bottom, create a new page!
+      if (rowY > 270) {
+        addPageFooter(pageCount, pageCount);
+        
+        doc.addPage();
+        pageCount++;
+
+        fillRect(0, 0, W, 12, 240, 244, 252);
+        txt("Vulnerability Management — Discovered Vulnerabilities (Cont.)", margin, 8, 8, 60, 70, 90, "normal");
+        fillRect(W - 6, 0, 6, 297, 59, 130, 246);
+
+        // Header background
+        fillRect(margin, vulnY, contentW, 7, 240, 244, 252);
+        doc.setDrawColor(215, 220, 235);
+        doc.setLineWidth(0.2);
+        doc.rect(margin, vulnY, contentW, 7);
+
+        let vCurX2 = margin;
+        vulnHeaders.forEach((h, hi) => {
+          txt(h, vCurX2 + 2, vulnY + 5, 7.5, 60, 70, 90, "bold");
+          vCurX2 += vulnColWidths[hi];
+        });
+
+        rowY = vulnY + 7;
+      }
+
+      // Draw row background / separator line
+      if (ri % 2 === 1) {
+        fillRect(margin, rowY, contentW, rowH, 248, 250, 254);
+      }
+      doc.setDrawColor(230, 234, 244);
+      doc.line(margin, rowY + rowH, W - margin, rowY + rowH);
+
+      let colX = margin;
+
+      // Col 1: CVE ID
+      txt(row.cve, colX + 2, rowY + 8, 8, 15, 23, 42, "bold");
+      colX += vulnColWidths[0];
+
+      // Col 2: Version
+      txt(row.version, colX + 2, rowY + 8, 8, 60, 70, 90, "normal");
+      colX += vulnColWidths[1];
+
+      // Col 3: Severity Badge
+      const sev = row.severity;
+      const mColors: Record<string, [number, number, number]> = {
+        Critical: [240, 74, 74],
+        High:     [248, 124, 61],
+        Medium:   [245, 200, 66],
+        Low:      [34, 217, 138],
+        None:     [107, 114, 128],
+      };
+      const [r, g, b] = mColors[sev] ?? [100, 110, 120];
+      doc.setFillColor(r, g, b);
+      doc.roundedRect(colX + 2, rowY + 4.5, 18, 4.5, 1, 1, "F");
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(colX + 2.2, rowY + 4.7, 17.6, 4.1, 0.9, 0.9, "F");
+      txt(sev !== "None" ? `~ ${sev}` : sev, colX + 11, rowY + 7.7, 6.5, r, g, b, "bold", "center");
+      colX += vulnColWidths[2];
+
+      // Col 4: Description (wrapped or truncated)
+      let descText = row.desc || "—";
+      const lines = doc.splitTextToSize(descText, vulnColWidths[3] - 4);
+      const displayLines = lines.slice(0, 2);
+      if (lines.length > 2) {
+        displayLines[1] = displayLines[1].substring(0, displayLines[1].length - 3) + "...";
+      }
+      displayLines.forEach((ln: string, li: number) => {
+        txt(ln, colX + 2, rowY + 5 + li * 3.5, 7, 100, 116, 139, "normal");
+      });
+      colX += vulnColWidths[3];
+
+      // Col 5: Host
+      txt(row.host, colX + 2, rowY + 8, 8, 60, 70, 90, "normal");
+      colX += vulnColWidths[4];
+
+      // Col 6: Time
+      txt(row.time, colX + 2, rowY + 8, 7.5, 60, 70, 90, "normal");
+
+      rowY += rowH;
+    });
+
+    addPageFooter(pageCount, pageCount);
+  }
+
   // Fix page footers with correct total
   const total = pageCount;
   for (let p = 1; p <= total; p++) {
@@ -337,7 +697,9 @@ export async function generatePDF(
   }
 
   const filename = `COGNNA_${reportType.replace(/[^a-zA-Z0-9]/g, "_")}_${period.replace(/\s/g, "_")}.pdf`;
-  doc.save(filename);
+  if (triggerDownload) {
+    doc.save(filename);
+  }
 
   return doc.output("datauristring");
 }

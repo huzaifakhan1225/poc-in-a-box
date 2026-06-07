@@ -14,6 +14,8 @@ interface Lead {
   otp_verified_at: string | null;
   completed_at: string | null;
   created_at: string;
+  has_sizing?: boolean;
+  sizing?: any;
 }
 
 interface Assignment {
@@ -70,6 +72,13 @@ export default function AdminLeadsPage() {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<string | null>(null);
 
+  // Sizing questionnaire assessment states
+  const [sizingAssessment, setSizingAssessment] = useState<any>(null);
+  const [sizingLoading, setSizingLoading] = useState(false);
+
+  // Selected lead IDs for selective CSV export
+  const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set());
+
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
@@ -106,17 +115,37 @@ export default function AdminLeadsPage() {
     setPanelLoading(false);
   }, []);
 
+  const loadSizingAssessment = async (leadId: string) => {
+    setSizingLoading(true);
+    setSizingAssessment(null);
+    try {
+      const res = await fetch(`/api/admin/leads/${leadId}/sizing`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.assessments && data.assessments.length > 0) {
+          setSizingAssessment(data.assessments[0]);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load sizing assessment", err);
+    } finally {
+      setSizingLoading(false);
+    }
+  };
+
   const openPanel = (lead: Lead) => {
     setSelectedLead(lead);
     setAssignJourneyId("");
     setAssignOrder(1);
     setAssignError(null);
     loadAssignments(lead.id);
+    loadSizingAssessment(lead.id);
   };
 
   const closePanel = () => {
     setSelectedLead(null);
     setAssignments([]);
+    setSizingAssessment(null);
     setConfirmDeleteLead(null);
   };
 
@@ -175,17 +204,72 @@ export default function AdminLeadsPage() {
   });
 
   const downloadCSV = () => {
-    const headers = ["Email", "Phone", "Persona", "Industry", "Company Size", "Challenge", "Status", "Joined"];
-    const rows = filtered.map((l) => [
-      l.email,
-      l.phone || "",
-      l.persona || "",
-      l.industry || "",
-      l.company_size || "",
-      l.main_challenge || "",
-      l.completed_at ? "Completed" : l.otp_verified_at ? "Verified" : "Pending",
-      new Date(l.created_at).toLocaleDateString("en-GB"),
-    ]);
+    const targets = selectedLeadIds.size > 0
+      ? filtered.filter((l) => selectedLeadIds.has(l.id))
+      : filtered;
+
+    const headers = [
+      "Email",
+      "Phone",
+      "Persona",
+      "Industry",
+      "Company Size",
+      "Challenge",
+      "Status",
+      "Joined",
+      "Sizing Submitted",
+      "Sizing Company Name",
+      "Sizing Employees",
+      "Sizing Endpoints",
+      "Sizing Kubernetes Nodes",
+      "Sizing Environment Type",
+      "Sizing Connection Type",
+      "Sizing Log Retention",
+      "Sizing Daily Ingestion (GB)",
+      "Sizing Support Hours",
+      "Sizing EDR Required",
+      "Sizing DFIR Hours",
+      "Sizing Log Discovery Required",
+      "Sizing Current SIEM/EDR",
+      "Sizing Air-Gapped",
+      "Sizing Agentless Integrations"
+    ];
+
+    const rows = targets.map((l) => {
+      const sz = l.sizing;
+      const hasSizing = l.has_sizing ? "Yes" : "No";
+      const integrationsStr = sz && Array.isArray(sz.integrations)
+        ? sz.integrations.join(" | ")
+        : "";
+
+      return [
+        l.email,
+        l.phone || "",
+        l.persona || "",
+        l.industry || "",
+        l.company_size || "",
+        l.main_challenge || "",
+        l.completed_at ? "Completed" : l.otp_verified_at ? "Verified" : "Pending",
+        new Date(l.created_at).toLocaleDateString("en-GB"),
+        hasSizing,
+        sz?.company_name || "",
+        sz?.employee_count || "",
+        sz?.endpoints_count || "",
+        sz?.worker_nodes_count || "",
+        sz?.environment_type || "",
+        sz?.connection_type || "",
+        sz?.retention_period || "",
+        sz?.daily_ingestion_volume || "",
+        sz?.support_hours || "",
+        sz?.edr_required || "",
+        sz?.dfir_hours || "",
+        sz?.log_visibility_required || "",
+        sz?.current_siem_edr || "",
+        sz?.air_gapped || "",
+        integrationsStr,
+      ];
+    });
+
     const csv = [headers, ...rows]
       .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -193,9 +277,11 @@ export default function AdminLeadsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `leads_${dateFrom}_to_${dateTo}.csv`;
+    const prefix = selectedLeadIds.size > 0 ? "selected_leads" : "leads";
+    a.download = `${prefix}_${dateFrom}_to_${dateTo}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    setSelectedLeadIds(new Set());
   };
 
   const completed = leads.filter((l) => l.completed_at).length;
@@ -247,11 +333,17 @@ export default function AdminLeadsPage() {
 
           <button
             onClick={downloadCSV}
-            disabled={filtered.length === 0}
-            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/5 border border-white/8 text-slate-300 hover:text-white hover:bg-white/8 text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+            disabled={selectedLeadIds.size === 0 ? filtered.length === 0 : false}
+            className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm transition-all whitespace-nowrap ${
+              selectedLeadIds.size > 0
+                ? "bg-blue-600 border border-blue-500/50 text-white hover:bg-blue-500"
+                : "bg-white/5 border border-white/8 text-slate-300 hover:text-white hover:bg-white/8 disabled:opacity-40 disabled:cursor-not-allowed"
+            }`}
           >
             <Download className="w-3.5 h-3.5" />
-            Export CSV
+            {selectedLeadIds.size > 0
+              ? `Export Selected (${selectedLeadIds.size})`
+              : "Export CSV"}
           </button>
         </div>
 
@@ -265,6 +357,20 @@ export default function AdminLeadsPage() {
             <table className="w-full text-sm min-w-[1080px]">
               <thead>
                 <tr className="border-b border-white/5">
+                  <th className="w-12 px-5 py-3.5">
+                    <input
+                      type="checkbox"
+                      checked={filtered.length > 0 && filtered.every((l) => selectedLeadIds.has(l.id))}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedLeadIds(new Set(filtered.map((l) => l.id)));
+                        } else {
+                          setSelectedLeadIds(new Set());
+                        }
+                      }}
+                      className="rounded bg-white/5 border border-white/10 text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                    />
+                  </th>
                   <th className="text-left text-xs font-medium text-slate-500 px-5 py-3.5 whitespace-nowrap">Email</th>
                   <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Phone</th>
                   <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Persona</th>
@@ -280,7 +386,7 @@ export default function AdminLeadsPage() {
               <tbody className="divide-y divide-white/5">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="text-center text-slate-600 px-5 py-12">
+                    <td colSpan={11} className="text-center text-slate-600 px-5 py-12">
                       {search ? "No leads match your search." : "No leads yet."}
                     </td>
                   </tr>
@@ -291,12 +397,35 @@ export default function AdminLeadsPage() {
                       onClick={() => openPanel(lead)}
                       className="hover:bg-white/2 transition-colors cursor-pointer"
                     >
+                      <td className="w-12 px-5 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selectedLeadIds.has(lead.id)}
+                          onChange={(e) => {
+                            const next = new Set(selectedLeadIds);
+                            if (e.target.checked) {
+                              next.add(lead.id);
+                            } else {
+                              next.delete(lead.id);
+                            }
+                            setSelectedLeadIds(next);
+                          }}
+                          className="rounded bg-white/5 border border-white/10 text-blue-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
                           <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center text-xs text-slate-400 font-medium shrink-0">
                             {lead.email[0].toUpperCase()}
                           </div>
-                          <span className="text-slate-200 text-sm">{lead.email}</span>
+                          <div className="flex flex-col">
+                            <span className="text-slate-200 text-sm">{lead.email}</span>
+                            {lead.has_sizing && (
+                              <span className="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded mt-0.5 w-fit">
+                                Sizing assessment filed
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-slate-400 font-mono text-xs">{lead.phone || <span className="text-slate-700">—</span>}</td>
@@ -452,6 +581,92 @@ export default function AdminLeadsPage() {
                 ))}
               </div>
             )}
+
+            {/* Sizing Assessment Section */}
+            {sizingLoading ? (
+              <div className="border-t border-white/5 pt-4 space-y-2">
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Infrastructure Sizing</h3>
+                <div className="flex items-center gap-2 text-slate-500 text-xs">
+                  <div className="w-3 h-3 border-2 border-slate-600 border-t-slate-400 rounded-full animate-spin" />
+                  Loading sizing details...
+                </div>
+              </div>
+            ) : sizingAssessment ? (
+              <div className="border-t border-white/5 pt-4 space-y-3">
+                <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide flex items-center gap-1.5 text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  Infrastructure Sizing Responses
+                </h3>
+                <div className="bg-white/3 border border-white/5 rounded-xl p-3.5 space-y-3 text-xs max-h-[380px] overflow-y-auto">
+                  <div className="space-y-2">
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Company Name</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.company_name || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Employees</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.employee_count || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Endpoints (PCs/Servers)</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.endpoints_count || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Kubernetes Nodes</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.worker_nodes_count || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Environment Type</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.environment_type || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Connection Preference</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.connection_type || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Log Retention</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.retention_period || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Daily Ingestion (GB)</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.daily_ingestion_volume || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Support Hours</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.support_hours || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Cognna EDR Required?</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.edr_required || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">DFIR Hours Requested</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.dfir_hours || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Log Discovery Required?</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.log_visibility_required || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Air-Gapped?</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.air_gapped || "—"}</span>
+                    </div>
+                    <div className="flex justify-between border-b border-white/5 pb-1.5">
+                      <span className="text-slate-500">Current SIEM / EDR</span>
+                      <span className="text-slate-200 font-medium text-right">{sizingAssessment.current_siem_edr || "—"}</span>
+                    </div>
+                    <div className="pt-1.5">
+                      <span className="text-slate-500 block mb-1">Agentless Integrations:</span>
+                      <p className="text-slate-300 bg-white/2 border border-white/3 rounded p-2 font-mono text-[10px] leading-relaxed whitespace-pre-line">
+                        {Array.isArray(sizingAssessment.integrations) && sizingAssessment.integrations.length > 0
+                          ? sizingAssessment.integrations.join("\n")
+                          : "None specified"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
 
             {/* Assign journey form */}
             {isAdminOrOwner && (

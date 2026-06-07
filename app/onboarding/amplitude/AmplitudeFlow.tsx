@@ -477,6 +477,8 @@ interface Stage1Props {
   setIsDelegated: (v: boolean) => void;
   teammateEmail: string | null;
   setTeammateEmail: (v: string | null) => void;
+  isPreview?: boolean;
+  assignmentId: string;
 }
 
 function Stage1({
@@ -491,6 +493,8 @@ function Stage1({
   setIsDelegated,
   teammateEmail,
   setTeammateEmail,
+  isPreview = false,
+  assignmentId,
 }: Stage1Props) {
   const [qIdx, setQIdx]           = useState(0);
   const [direction, setDirection] = useState(1);
@@ -557,6 +561,14 @@ function Stage1({
     setInviteError("");
     setGeneratingInvite(true);
 
+    if (isPreview) {
+      setInviteLink(`${window.location.origin}/onboarding/invite?token=preview-token`);
+      setTeammateEmail(localTeammateEmail);
+      setInviteSuccess(true);
+      setGeneratingInvite(false);
+      return;
+    }
+
     try {
       // 1. Create or get case
       const caseRes = await fetch("/api/onboarding/case", {
@@ -573,7 +585,7 @@ function Stage1({
       const inviteRes = await fetch("/api/onboarding/case/invite", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: localTeammateEmail, name: teammateName }),
+        body: JSON.stringify({ email: localTeammateEmail, name: teammateName, assignmentId }),
       });
       const inviteData = await inviteRes.json();
       if (!inviteRes.ok) throw new Error(inviteData.error || "Failed to generate invite token");
@@ -999,7 +1011,7 @@ const ASSET_GROUPS = [
     items: [
       { id: "aws",   label: "AWS EC2 / S3",     detail: "12 instances + 8 buckets found" },
       { id: "azure", label: "Azure VMs",        detail: "6 virtual machines discovered" },
-      { id: "saas",  label: "SaaS / Shadow IT", detail: "7 unmanaged apps detected" },
+      { id: "saas",  label: "Software Application", detail: "7 unmanaged apps detected" },
     ],
   },
 ];
@@ -3487,6 +3499,7 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
         setSaving(false);
       }
     }
+
     setTransitionKey(0);
     setTransitioning(true);
     setTimeout(() => {
@@ -3538,6 +3551,8 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
                 setIsDelegated={setIsDelegated}
                 teammateEmail={teammateEmail}
                 setTeammateEmail={setTeammateEmail}
+                isPreview={isPreview}
+                assignmentId={assignmentId}
               />
             ) : stageIndex === 1 ? (
               <Stage2 key="s2" selected={selectedAssets} setSelected={setSelectedAssets}
@@ -3553,7 +3568,7 @@ export default function AmplitudeFlow({ assignmentId, email, isPreview = false, 
             ) : stageIndex === 4 && showDebrief ? (
               <Stage5Debrief key="debrief" onNext={() => advanceWithTransition(5)} assetCount={session.assetCount} industry={session.industry} />
             ) : stageIndex === 5 ? (
-              <Stage6Dashboard key="s6" title={answers.title} industry={answers.industry} userEmail={email} assetCount={session.assetCount} assets={selectedAssets} />
+              <Stage6Dashboard key="s6" title={answers.title} industry={answers.industry} userEmail={email} assetCount={session.assetCount} assets={selectedAssets} caseId={caseId ?? undefined} />
             ) : null}
           </AnimatePresence>
         </main>

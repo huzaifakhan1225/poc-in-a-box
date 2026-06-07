@@ -118,7 +118,27 @@ export default function OnboardingPage() {
 
       // If there's an active journey assignment, render that instead
       if (journeyData.assignment) {
-        setActiveAssignment(journeyData.assignment);
+        const startStage = typeof window !== "undefined"
+          ? parseInt(new URLSearchParams(window.location.search).get("startStage") || "0", 10)
+          : 0;
+        const assignment = journeyData.assignment;
+        if (startStage > 0) {
+          const existingProgressEntry = (assignment.progress || []).find(
+            (p: JourneyProgress) => p.field_id === "amplitude_progress"
+          );
+          const existingStageIndex: number =
+            existingProgressEntry && typeof (existingProgressEntry.value as Record<string, unknown>)?.stageIndex === "number"
+              ? (existingProgressEntry.value as Record<string, unknown>).stageIndex as number
+              : -2;
+          // Only override if the invite's starting stage is ahead of saved progress
+          if (startStage > existingStageIndex) {
+            assignment.progress = [
+              ...(assignment.progress || []).filter((p: JourneyProgress) => p.field_id !== "amplitude_progress"),
+              { step_index: 1, field_id: "amplitude_progress", value: { stageIndex: startStage }, updated_at: new Date().toISOString() },
+            ];
+          }
+        }
+        setActiveAssignment(assignment);
         setConfigLoading(false);
         return;
       }

@@ -28,7 +28,7 @@ const ASSET_GROUPS = [
     items: [
       { id: "aws",   label: "AWS EC2 / S3",     detail: "12 instances + 8 buckets found" },
       { id: "azure", label: "Azure VMs",        detail: "6 virtual machines discovered" },
-      { id: "saas",  label: "SaaS / Shadow IT", detail: "7 unmanaged apps detected" },
+      { id: "saas",  label: "Software Application", detail: "7 unmanaged apps detected" },
     ],
   },
 ];

@@ -41,7 +41,11 @@ export async function middleware(req: NextRequest) {
   }
 
   // Protect /dashboard and /onboarding — require a valid user session
-  if (pathname.startsWith("/dashboard") || pathname.startsWith("/onboarding")) {
+  // /onboarding/invite is public (delegates land here without a session)
+  if (
+    pathname.startsWith("/dashboard") ||
+    (pathname.startsWith("/onboarding") && !pathname.startsWith("/onboarding/invite"))
+  ) {
     const userToken = req.cookies.get(USER_COOKIE)?.value;
     const session = userToken ? await verifyUserToken(userToken) : null;
     if (!session?.tenantId) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(req: NextRequest) {
-  const { email, reportType, period, orgName, pdfBase64 } = await req.json();
+  const { email, reportType, period, orgName, pdfBase64, csvBase64 } = await req.json();
 
   if (!email || !email.includes("@")) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
   const accentColor = sectionColors[reportType] ?? "#3b82f6";
   const isCombined  = reportType === "All Reports (Combined)";
-  const org         = orgName ?? "Mamlaka_Corp";
+  const org         = orgName ?? "ACME";
 
   const kpiTableRows = isCombined
     ? `
@@ -30,9 +30,9 @@ export async function POST(req: NextRequest) {
       <tr><td style="padding:10px 16px;border-bottom:1px solid #1e293b;color:#94a3b8;font-size:13px">Case Management</td>
           <td style="padding:10px 16px;border-bottom:1px solid #1e293b;font-weight:700;color:#f5c842;font-size:13px">12 cases · 6 open · 4 closed · MTTR 4d 23h</td></tr>
       <tr><td style="padding:10px 16px;color:#94a3b8;font-size:13px">Vulnerability Management</td>
-          <td style="padding:10px 16px;font-weight:700;color:#f87c3d;font-size:13px">Active scan · Host: Cognna-PoC · 4 critical pkgs</td></tr>
+          <td style="padding:10px 16px;font-weight:700;color:#f87c3d;font-size:13px">19 CVEs · Host: Cognna-PoC · Critical Top Severity</td></tr>
     `
-    : `<tr><td colspan="2" style="padding:14px 16px;color:#e2e8f0;font-size:13px">See attached PDF for full ${reportType} details.</td></tr>`;
+    : `<tr><td colspan="2" style="padding:14px 16px;color:#e2e8f0;font-size:13px">See attached ${pdfBase64 ? "PDF" : "CSV"} for full ${reportType} details.</td></tr>`;
 
   const htmlEmail = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:560px;margin:0 auto;background:#080c14;color:#f1f5f9;border-radius:16px;overflow:hidden;">
@@ -68,13 +68,17 @@ export async function POST(req: NextRequest) {
         </table>
       </div>
 
-      <!-- PDF note -->
-      ${pdfBase64 ? `
+      <!-- Attachment note -->
+      ${pdfBase64 || csvBase64 ? `
       <div style="margin:16px 28px;padding:12px 16px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);border-radius:8px;display:flex;align-items:center;gap:10px;">
         <span style="font-size:18px;">📎</span>
         <div>
-          <p style="margin:0 0 2px;font-size:12px;font-weight:600;color:#93c5fd;">PDF Report Attached</p>
-          <p style="margin:0;font-size:11px;color:#475569;">Full ${reportType} report (${period}) is attached to this email.</p>
+          <p style="margin:0 0 2px;font-size:12px;font-weight:600;color:#93c5fd;">
+            ${(pdfBase64 && csvBase64) ? "PDF & CSV Reports Attached" : pdfBase64 ? "PDF Report Attached" : "CSV Report Attached"}
+          </p>
+          <p style="margin:0;font-size:11px;color:#64748b;">
+            ${(pdfBase64 && csvBase64) ? `The formatted PDF report and spreadsheet CSV are attached to this email.` : `Full ${reportType} report (${period}) is attached to this email.`}
+          </p>
         </div>
       </div>` : ""}
 
@@ -97,12 +101,21 @@ export async function POST(req: NextRequest) {
     const { Resend } = await import("resend");
     const resend = new Resend(process.env.RESEND_API_KEY);
 
-    const attachments = pdfBase64
-      ? [{
-          filename: `COGNNA_${reportType.replace(/[^a-zA-Z0-9]/g, "_")}_Report.pdf`,
-          content: Buffer.from(pdfBase64.replace(/^data:application\/pdf;base64,/, ""), "base64"),
-        }]
-      : [];
+    const attachments = [];
+    if (pdfBase64) {
+      const purePdfBase64 = pdfBase64.includes(",") ? pdfBase64.split(",")[1] : pdfBase64;
+      attachments.push({
+        filename: `COGNNA_${reportType.replace(/[^a-zA-Z0-9]/g, "_")}_Report.pdf`,
+        content: Buffer.from(purePdfBase64, "base64"),
+      });
+    }
+    if (csvBase64) {
+      const pureCsvBase64 = csvBase64.includes(",") ? csvBase64.split(",")[1] : csvBase64;
+      attachments.push({
+        filename: `COGNNA_${reportType.replace(/[^a-zA-Z0-9]/g, "_")}_Report.csv`,
+        content: Buffer.from(pureCsvBase64, "base64"),
+      });
+    }
 
     const { error } = await resend.emails.send({
       from: "COGNNA <noreply@resend.cognna.co>",

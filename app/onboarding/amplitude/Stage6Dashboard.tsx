@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Monitor, Users, AlertTriangle, Clock, ChevronRight, Check, X, ShieldCheck, Download, FileText, Calendar, LogOut } from "lucide-react";
+import { Monitor, Users, AlertTriangle, Clock, ChevronRight, Check, X, ShieldCheck, Download, FileText, Calendar, LogOut, User } from "lucide-react";
 import type { ReportType as RPT } from "@/lib/report-pdf";
 
 interface Stage6Props {
@@ -13,6 +13,7 @@ interface Stage6Props {
   userEmail?: string;
   assetCount?: number;
   assets?: string[];
+  caseId?: string;
 }
 
 function getInitials(title: string): string {
@@ -407,28 +408,189 @@ function LogDiscoverMain() {
       icon: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 8l-5 4 5 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> },
   ];
 
-  const vulnRows = [
-    { cve: "CVE-2023-0001", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Low",      sw: "{Software_Name}", ver: "{Software_version}", cvss: "3.4", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0002", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Medium",   sw: "{Software_Name}", ver: "{Software_version}", cvss: "5.4", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0003", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "High",     sw: "{Software_Name}", ver: "{Software_version}", cvss: "7.8", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0004", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Medium",   sw: "{Software_Name}", ver: "{Software_version}", cvss: "5.1", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0005", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "High",     sw: "{Software_Name}", ver: "{Software_version}", cvss: "7.4", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0006", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Low",      sw: "{Software_Name}", ver: "{Software_version}", cvss: "2.9", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0007", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Critical", sw: "{Software_Name}", ver: "{Software_version}", cvss: "9.8", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0008", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Medium",   sw: "{Software_Name}", ver: "{Software_version}", cvss: "5.1", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0009", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Low",      sw: "{Software_Name}", ver: "{Software_version}", cvss: "3.1", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
-    { cve: "CVE-2023-0010", sum: "Lorem ipsum dolor sit amet, consectetur adipiscing elit", crit: "Medium",   sw: "{Software_Name}", ver: "{Software_version}", cvss: "4.9", assets: "1A", first: "2023-09-07T10:30-UTC", last: "2023-09-07T10:30-UTC" },
+  const realVulnRows = [
+    {
+      cve: "CVE-2017-7494",
+      version: "2.10.0",
+      severity: "Critical",
+      desc: "Samba since version 3.5.0 and before 4.6.4, 4.5.10 and 4.4.14 is vulnerable to remote code execution vulnerability, allowing a malicious client to upload a shared library to a writable share, and",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2020-25717",
+      version: "2.10.0",
+      severity: "High",
+      desc: "A flaw was found in the way Samba maps domain users to local users. An authenticated attacker could use this flaw to cause possible privilege escalation.",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2021-20254",
+      version: "2.10.0",
+      severity: "High",
+      desc: "A flaw was found in samba. The Samba smbd file server must map Windows group identities (SIDs) into unix group ids (gids). The code that performs this had a flaw that could allow it to read data",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2017-12150",
+      version: "2.10.0",
+      severity: "High",
+      desc: "It was found that samba before 4.4.16, 4.5.x before 4.5.14, and 4.6.x before 4.6.8 did not enforce \"SMB signing\" when certain configuration options were enabled. A remote attacker could",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2018-10858",
+      version: "2.10.0",
+      severity: "High",
+      desc: "A heap-buffer overflow was found in the way samba clients processed extra long filename in a directory listing. A malicious samba server could use this flaw to cause arbitrary code execution on",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2017-12163",
+      version: "2.10.0",
+      severity: "High",
+      desc: "An information leak flaw was found in the way SMB1 protocol was implemented by Samba before 4.4.16, 4.5.x before 4.5.14, and 4.6.x before 4.6.8. A malicious client could use this flaw",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2017-15275",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Samba before 4.7.3 might allow remote attackers to obtain sensitive information by leveraging failure of the server to clear allocated heap memory.",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2010-0728",
+      version: "2.10.0",
+      severity: "High",
+      desc: "smbd in Samba 3.3.11, 3.4.6, and 3.5.0, when libcap support is enabled, runs with the CAP_DAC_OVERRIDE capability, which allows remote authenticated users to bypass intended",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2020-10745",
+      version: "2.10.0",
+      severity: "High",
+      desc: "A flaw was found in all Samba versions before 4.10.17, before 4.11.11 and before 4.12.4 in the way it processed NetBios over TCP/IP. This flaw allows a remote attacker could to cause the",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2007-5398",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Stack-based buffer overflow in the reply_netbios_packet function in nmbd/nmbd_packets.c in nmbd in Samba 3.0.0 through 3.0.26a, when operating as a WINS",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2007-2444",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Logic error in the SID/Name translation functionality in smbd in Samba 3.0.23d through 3.0.25pre2 allows local users to gain temporary privileges and execute SMB/CIFS protocol",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2010-3069",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Stack-based buffer overflow in the (1) sid_parse and (2) dom_sid_parse functions in Samba before 3.5.5 allows remote attackers to cause a denial of service (crash) and possibly execute arbitrary",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2009-1886",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Multiple format string vulnerabilities in client/client.c in smbclient in Samba 3.2.0 through 3.2.12 might allow context-dependent attackers to execute arbitrary code via format string",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2016-2118",
+      version: "2.10.0",
+      severity: "High",
+      desc: "The MS-SAMR and MS-LSAD protocol implementations in Samba 3.x and 4.x before 4.2.11, 4.3.x before 4.3.8, and 4.4.x before 4.4.2 mishandle DCERPC connections, which allows",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2007-4572",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Stack-based buffer overflow in nmbd in Samba 3.0.0 through 3.0.26a, when configured as a Primary or Backup Domain controller, allows remote attackers to execute arbitrary code via crafted GETDC mailslot requests.",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2008-1105",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Heap-based buffer overflow in the receive_smb_raw function in util/sock.c in Samba 3.0.0 through 3.0.29 allows remote attackers to execute arbitrary code via a crafted SMB",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2015-5252",
+      version: "2.10.0",
+      severity: "High",
+      desc: "vfs.c in smbd in Samba 3.x and 4.x before 4.1.22, 4.2.x before 4.2.7, and 4.3.x before 4.3.3, when share names with certain substring relationships exist, allows remote attackers to bypass intended",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2015-5370",
+      version: "2.10.0",
+      severity: "High",
+      desc: "Samba 3.x and 4.x before 4.2.11, 4.3.x before 4.3.8, and 4.4.x before 4.4.2 does not properly implement the DCE-RPC layer, which allows remote attackers to perform protocol-downgrade",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    },
+    {
+      cve: "CVE-2012-1182",
+      version: "2.10.0",
+      severity: "High",
+      desc: "The RPC code generator in Samba 3.x before 3.4.16, 3.5.x before 3.5.14, and 3.6.x before 3.6.4 does not implement validation of an array length in a manner consistent with validation of array",
+      host: "Cognna-PoC",
+      time: "Jun 28, 2025, 04:58 AM"
+    }
   ];
 
-  const critStyle = (c: string): React.CSSProperties => {
+  const realSoftwareRows = [
+    { name: "Samba", version: "2.10.0", vendor: "Samba Org", severity: "Critical", cves: 19, host: "Cognna-PoC", time: "Jun 28, 2025, 04:58 AM" },
+    { name: "Linux Kernel", version: "5.15.0", vendor: "Linux Foundation", severity: "High", cves: 3, host: "Cognna-PoC", time: "Jun 28, 2025, 04:58 AM" },
+    { name: "OpenSSH", version: "8.9p1", vendor: "OpenBSD", severity: "Low", cves: 1, host: "Cognna-PoC", time: "Jun 28, 2025, 04:58 AM" },
+    { name: "nginx", version: "1.18.0", vendor: "F5 NGINX", severity: "None", cves: 0, host: "Cognna-PoC", time: "Jun 28, 2025, 04:58 AM" }
+  ];
+
+  const getSeverityStyle = (s: string): React.CSSProperties => {
     const m: Record<string, [string, string]> = {
       Critical: ["#f04a4a", "rgba(240,74,74,0.14)"],
       High:     ["#f87c3d", "rgba(248,124,61,0.14)"],
       Medium:   ["#f5c842", "rgba(245,200,66,0.14)"],
       Low:      ["#22d98a", "rgba(34,217,138,0.14)"],
+      None:     ["#6b7280", "rgba(107,114,128,0.14)"],
     };
-    const [col, bg] = m[c] ?? ["#9ca3af", "rgba(156,163,175,0.14)"];
-    return { fontSize: 8, fontWeight: 700, padding: "2px 5px", borderRadius: 3, color: col, background: bg, whiteSpace: "nowrap" };
+    const [col, bg] = m[s] ?? ["#9ca3af", "rgba(156,163,175,0.14)"];
+    return {
+      fontSize: 8,
+      fontWeight: 700,
+      padding: "2px 5px",
+      borderRadius: 3,
+      color: col,
+      background: bg,
+      whiteSpace: "nowrap",
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 3
+    };
   };
 
   return (
@@ -469,12 +631,14 @@ function LogDiscoverMain() {
             </div>
           ))}
         </div>
+        {/* Commented out per user request
         <div style={{ textAlign: "center", marginTop: 8, borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 8 }}>
           <button style={{ fontSize: 10, color: "#6b7280", background: "none", border: "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 3 }}>
             Show All
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 4l3 3 3-3" stroke="#6b7280" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/></svg>
           </button>
         </div>
+        */}
       </div>
 
       {/* ── Software & Vulnerability Management ─────────────────── */}
@@ -496,10 +660,13 @@ function LogDiscoverMain() {
             );
           })}
         </div>
-        {/* Vulnerabilities list */}
+        {/* Dynamic list rendering */}
         <div style={{ padding: "10px 14px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-            <p style={{ fontSize: 10, fontWeight: 600, color: "#e5e7eb" }}>Vulnerabilities list</p>
+            <p style={{ fontSize: 10, fontWeight: 600, color: "#e5e7eb" }}>
+              {vulnTab === "software" ? "Software list" : "Vulnerabilities list"}
+            </p>
+            {/* Commented out controls per user request
             <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 4, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", borderRadius: 5, padding: "3px 8px" }}>
                 <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><circle cx="5" cy="5" r="3.5" stroke="#6b7280" strokeWidth="1.2"/><path d="M8 8l2.5 2.5" stroke="#6b7280" strokeWidth="1.2" strokeLinecap="round"/></svg>
@@ -515,30 +682,58 @@ function LogDiscoverMain() {
                 </button>
               </div>
             </div>
+            */}
           </div>
           <div style={{ overflowX: "auto", maxHeight: 220, overflowY: "auto" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["CVE ID","CVE Summary","Criticality","Software","Software version","CVSS Score","Assets","First seen at","Last seen at"].map((col) => (
-                    <th key={col} style={{ padding: "5px 8px", textAlign: "left", fontSize: 8, color: "#4b5563", fontWeight: 600, whiteSpace: "nowrap", position: "sticky", top: 0, background: "#0d1420", zIndex: 1, borderBottom: "1px solid rgba(255,255,255,0.07)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{col}</th>
-                  ))}
+                  {vulnTab === "software" ? (
+                    ["Software", "Version", "Vendor", "Severity", "CVE Count", "Host", "Discovery Time"].map((col) => (
+                      <th key={col} style={{ padding: "5px 8px", textAlign: "left", fontSize: 8, color: "#4b5563", fontWeight: 600, whiteSpace: "nowrap", position: "sticky", top: 0, background: "#0d1420", zIndex: 1, borderBottom: "1px solid rgba(255,255,255,0.07)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{col}</th>
+                    ))
+                  ) : (
+                    ["CVE ID", "Version", "Severity", "CVE Description", "Affected Host", "Discovery Time"].map((col) => (
+                      <th key={col} style={{ padding: "5px 8px", textAlign: "left", fontSize: 8, color: "#4b5563", fontWeight: 600, whiteSpace: "nowrap", position: "sticky", top: 0, background: "#0d1420", zIndex: 1, borderBottom: "1px solid rgba(255,255,255,0.07)", textTransform: "uppercase", letterSpacing: "0.04em" }}>{col}</th>
+                    ))
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {vulnRows.map((row, i) => (
-                  <tr key={i} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", background: i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.01)" }}>
-                    <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.cve}</td>
-                    <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af", maxWidth: 130, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.sum}</td>
-                    <td style={{ padding: "5px 8px" }}><span style={critStyle(row.crit)}>{row.crit !== "Low" ? "⬆ " : ""}{row.crit}</span></td>
-                    <td style={{ padding: "5px 8px", fontSize: 9, color: "#6b7280" }}>{row.sw}</td>
-                    <td style={{ padding: "5px 8px", fontSize: 9, color: "#6b7280" }}>{row.ver}</td>
-                    <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af" }}>{row.cvss}</td>
-                    <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af" }}>{row.assets}</td>
-                    <td style={{ padding: "5px 8px", fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.first}</td>
-                    <td style={{ padding: "5px 8px", fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.last}</td>
-                  </tr>
-                ))}
+                {vulnTab === "software" ? (
+                  realSoftwareRows.map((row, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", background: i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.01)" }}>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#e5e7eb", fontWeight: 600, whiteSpace: "nowrap" }}>{row.name}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.version}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#6b7280", whiteSpace: "nowrap" }}>{row.vendor}</td>
+                      <td style={{ padding: "5px 8px" }}>
+                        <span style={getSeverityStyle(row.severity)}>
+                          {row.severity !== "None" && "~ "}
+                          {row.severity}
+                        </span>
+                      </td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af" }}>{row.cves}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#6b7280" }}>{row.host}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.time}</td>
+                    </tr>
+                  ))
+                ) : (
+                  realVulnRows.map((row, i) => (
+                    <tr key={i} style={{ borderBottom: "1px solid rgba(255,255,255,0.04)", background: i % 2 === 0 ? "transparent" : "rgba(255,255,255,0.01)" }}>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.cve}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.version}</td>
+                      <td style={{ padding: "5px 8px" }}>
+                        <span style={getSeverityStyle(row.severity)}>
+                          {row.severity !== "None" && "~ "}
+                          {row.severity}
+                        </span>
+                      </td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#9ca3af", maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={row.desc}>{row.desc}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 9, color: "#6b7280" }}>{row.host}</td>
+                      <td style={{ padding: "5px 8px", fontSize: 8, color: "#6b7280", whiteSpace: "nowrap", fontFamily: "monospace" }}>{row.time}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -745,7 +940,7 @@ function ComplianceCenterMain() {
       {/* Overall compliance bar */}
       <div style={{ padding: "12px 14px", borderRadius: 9, background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)", marginBottom: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-          <span style={{ fontSize: 11, color: "#9ca3af" }}>Overall KSA Compliance</span>
+          <span style={{ fontSize: 11, color: "#9ca3af" }}>Overall Compliance Score</span>
           <span style={{ fontSize: 14, fontWeight: 700, color: "#fff" }}>74%</span>
         </div>
         <div style={{ height: 6, background: "#1f2937", borderRadius: 3, overflow: "hidden", marginBottom: 6 }}>
@@ -825,59 +1020,26 @@ function ComplianceCenterMain() {
   );
 }
 
-function ComplianceCenterSidebar() {
-  const [reportPeriod, setReportPeriod] = useState("Monthly");
-  const [generating, setGenerating]   = useState(false);
-  const [generated, setGenerated]     = useState(false);
+interface ComplianceSidebarProps {
+  onContactSales: () => void;
+}
 
-  function handleGenerate() {
-    setGenerating(true);
-    setGenerated(false);
-    setTimeout(() => { setGenerating(false); setGenerated(true); }, 700);
-  }
-
-  const selectStyle: React.CSSProperties = {
-    width: "100%", padding: "7px 10px", borderRadius: 7, fontSize: 11,
-    background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)",
-    color: "#d1d5db", outline: "none", cursor: "pointer", marginBottom: 8,
-    appearance: "none" as const,
-  };
-
+function ComplianceCenterSidebar({ onContactSales }: ComplianceSidebarProps) {
   return (
     <div>
-      {/* Block 1: Generate report */}
+      {/* Block 1: Get Compliant now */}
       <div style={{ padding: "14px", borderRadius: 9, background: "rgba(59,130,246,0.06)", border: "1px solid rgba(59,130,246,0.18)", marginBottom: 16 }}>
-        <p style={{ fontSize: 12, fontWeight: 700, color: "#e5e7eb", marginBottom: 4 }}>Compliance Report</p>
-        <p style={{ fontSize: 11, color: "#6b7280", marginBottom: 12 }}>Export for regulatory submission</p>
+        <p style={{ fontSize: 12, fontWeight: 700, color: "#e5e7eb", marginBottom: 4 }}>Sizing &amp; Infrastructure Assessment</p>
+        <p style={{ fontSize: 11, color: "#6b7280", marginBottom: 12 }}>Estimate scope and pricing for your custom security architecture.</p>
 
-        <label style={{ fontSize: 9, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", marginBottom: 4 }}>Period</label>
-        <select value={reportPeriod} onChange={(e) => setReportPeriod(e.target.value)} style={{ ...selectStyle, marginBottom: 12 }}>
-          {["Weekly", "Monthly", "Quarterly", "Annual"].map((o) => <option key={o} value={o} style={{ background: "#111827" }}>{o}</option>)}
-        </select>
-
-        {generated ? (
-          <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} style={{ padding: "9px 12px", borderRadius: 7, background: "rgba(29,158,117,0.1)", border: "1px solid rgba(29,158,117,0.25)", fontSize: 11, color: "#1D9E75", fontWeight: 600, textAlign: "center" }}>
-            ✓ Report ready — PDF downloading
-          </motion.div>
-        ) : (
-          <button
-            onClick={handleGenerate}
-            disabled={generating}
-            style={{ width: "100%", padding: "10px", borderRadius: 8, background: generating ? "#1e3a5f" : "#3d8ef0", color: "#fff", fontSize: 13, fontWeight: 600, border: "none", cursor: generating ? "default" : "pointer", transition: "background 0.15s", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
-            onMouseEnter={(e) => { if (!generating) e.currentTarget.style.background = "#2563eb"; }}
-            onMouseLeave={(e) => { if (!generating) e.currentTarget.style.background = "#3d8ef0"; }}
-          >
-            {generating ? (
-              <>
-                <svg width="14" height="14" viewBox="0 0 14 14" style={{ animation: "spin 0.7s linear infinite" }}>
-                  <circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" />
-                  <path d="M7 2 A5 5 0 0 1 12 7" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-                Generating…
-              </>
-            ) : "Generate Report →"}
-          </button>
-        )}
+        <button
+          onClick={onContactSales}
+          style={{ width: "100%", padding: "10px", borderRadius: 8, background: "#3d8ef0", color: "#fff", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer", transition: "background 0.15s", display: "flex", alignItems: "center", justifyContent: "center" }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = "#2563eb"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = "#3d8ef0"; }}
+        >
+          Get Compliant now
+        </button>
       </div>
 
       {/* Block 2: Last reports */}
@@ -957,7 +1119,7 @@ const REPORT_CARDS = [
       { label: "IOCs Generated", value: "11", badge: null, badgeColor: "", badgeBg: "" },
       { label: "IOCs Matched",   value: "1",  badge: null, badgeColor: "", badgeBg: "" },
       { label: "Hunt Scans",     value: "56", badge: null, badgeColor: "", badgeBg: "" },
-      { label: "Top Tactic",     value: "Res. Dev", badge: null, badgeColor: "", badgeBg: "" },
+      { label: "Top Tactic",     value: "Resource Development", badge: null, badgeColor: "", badgeBg: "" },
     ],
     pills: [
       { label: "Resource Development", color: "#9b7bff" },
@@ -1006,16 +1168,16 @@ const REPORT_CARDS = [
     title: "Vulnerability Management",
     sub: "CVE & software risk summary",
     kpis: [
-      { label: "CVEs Detected",  value: "Active scan", badge: "Live", badgeColor: "#1D9E75", badgeBg: "rgba(29,158,117,0.12)" },
+      { label: "CVEs Detected",  value: "19",          badge: "Live", badgeColor: "#1D9E75", badgeBg: "rgba(29,158,117,0.12)" },
       { label: "Affected Host",  value: "Cognna-PoC",  badge: null,   badgeColor: "",        badgeBg: ""                     },
-      { label: "Critical Pkgs",  value: "4",           badge: null,   badgeColor: "",        badgeBg: ""                     },
-      { label: "Top Severity",   value: "High",        badge: null,   badgeColor: "#f87c3d", badgeBg: ""                     },
+      { label: "Critical Pkgs",  value: "1",           badge: null,   badgeColor: "",        badgeBg: ""                     },
+      { label: "Top Severity",   value: "Critical",    badge: null,   badgeColor: "#f04a4a", badgeBg: ""                     },
     ],
     pills: [
-      { label: "linux-kernel", color: "#f04a4a" },
-      { label: "libc6",        color: "#f97316" },
-      { label: "chromium",     color: "#fbbf24" },
-      { label: "grub2",        color: "#9b7bff" },
+      { label: "samba",        color: "#f04a4a" },
+      { label: "linux-kernel", color: "#f97316" },
+      { label: "openssh",      color: "#22d98a" },
+      { label: "nginx",        color: "#6b7280" },
     ],
     lastGen: "Jun 30, 2025",
   },
@@ -1056,7 +1218,7 @@ function ReportCardGenerateBtn({ color, reportTitle }: { color: string; reportTi
     setState("gen");
     try {
       const { generatePDF } = await import("@/lib/report-pdf");
-      await generatePDF(reportTitle as RPT, "June 2025", "Mamlaka_Corp");
+      await generatePDF(reportTitle as RPT, "June 2025", "ACME");
       setState("done");
     } catch (err) {
       console.error("PDF generation failed", err);
@@ -1660,7 +1822,7 @@ function VulnerabilityManagementCharts() {
           {/* Left info rows */}
           <div style={{ border: "1px solid rgba(255,255,255,0.06)", borderRadius: 6, overflow: "hidden" }}>
             {[
-              ["Organization",          "Mamlaka_Corp"],
+              ["Organization",          "ACME"],
               ["Scan date",             "01 Jun 2025 – 30 Jun 2025"],
               ["Total Vuln. Software",  "294"],
               ["Total Affected assets", "2"],
@@ -1881,18 +2043,19 @@ function ReportCard({ card, index }: { card: (typeof REPORT_CARDS)[0]; index: nu
 }
 
 function ReportsMain() {
-  const [period, setPeriod] = React.useState<PeriodFilter>("month");
+  // const [period, setPeriod] = React.useState<PeriodFilter>("month");
 
-  const dateRange: Record<PeriodFilter, string> = {
-    month:     "01 June 2025 – 30 June 2025",
-    lastmonth: "01 May 2025 – 31 May 2025",
-    quarter:   "01 Apr 2025 – 30 Jun 2025",
-    custom:    "Custom range",
-  };
+  // const dateRange: Record<PeriodFilter, string> = {
+  //   month:     "01 June 2025 – 30 June 2025",
+  //   lastmonth: "01 May 2025 – 31 May 2025",
+  //   quarter:   "01 Apr 2025 – 30 Jun 2025",
+  //   custom:    "Custom range",
+  // };
 
   return (
     <div>
-      {/* Period selector */}
+      {/* Period selector - Commented out for signing up today */}
+      {/*
       <div style={{ marginBottom: 14 }}>
         <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
           {PERIOD_OPTIONS.map((opt) => {
@@ -1910,6 +2073,7 @@ function ReportsMain() {
         </div>
         <p style={{ fontSize: 11, color: "#4b5563" }}>{dateRange[period]}</p>
       </div>
+      */}
 
       {/* Report cards */}
       <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
@@ -1932,7 +2096,7 @@ function ReportsMain() {
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ fontSize: 14, fontWeight: 700, color: "#e5e7eb", marginBottom: 4 }}>Combined Summary Report</p>
-            <p style={{ fontSize: 11, color: "#6b7280", marginBottom: 10 }}>All 5 reports in a single PDF — Mamlaka_Corp · Jun 2025</p>
+            <p style={{ fontSize: 11, color: "#6b7280", marginBottom: 10 }}>All 5 reports in a single PDF — ACME · Jun 2025</p>
             <div style={{ display: "flex", gap: 5, alignItems: "center" }}>
               {["#f04a4a","#9b7bff","#3d8ef0","#f5c842","#f87c3d"].map((c) => (
                 <span key={c} style={{ width: 8, height: 8, borderRadius: "50%", background: c }} />
@@ -1968,9 +2132,10 @@ function ReportsSidebar({ userEmail }: { userEmail: string }) {
   async function handleGenerate() {
     setGenState("gen");
     try {
-      const { generatePDF } = await import("@/lib/report-pdf");
       const period = PERIOD_MAP[rptPeriod] ?? rptPeriod;
-      const base64 = await generatePDF(rptType as RPT, period, "Mamlaka_Corp");
+      
+      const { generatePDF } = await import("@/lib/report-pdf");
+      const base64 = await generatePDF(rptType as RPT, period, "ACME");
 
       if (userEmail) {
         await fetch("/api/report/send", {
@@ -1980,8 +2145,8 @@ function ReportsSidebar({ userEmail }: { userEmail: string }) {
             email: userEmail,
             reportType: rptType,
             period,
-            orgName: "Mamlaka_Corp",
-            pdfBase64: rptFmt === "pdf" ? base64 : undefined,
+            orgName: "ACME",
+            pdfBase64: base64,
           }),
         });
       }
@@ -2021,6 +2186,7 @@ function ReportsSidebar({ userEmail }: { userEmail: string }) {
           ))}
         </select>
 
+        {/* Commented out format selection per user request, defaulting to PDF
         <label style={{ fontSize: 9, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.07em", display: "block", marginBottom: 6 }}>Format</label>
         <div style={{ display: "flex", gap: 6, marginBottom: 12 }}>
           {(["pdf","csv"] as const).map((fmt) => (
@@ -2033,6 +2199,7 @@ function ReportsSidebar({ userEmail }: { userEmail: string }) {
             }}>{fmt}</button>
           ))}
         </div>
+        */}
 
         {genState === "done" ? (
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
@@ -2123,7 +2290,7 @@ const TABS: { id: TabId; emoji?: string; Icon?: React.ComponentType<{ style?: Re
   { id: "threat",      emoji: "🛡️",       label: "Threat Center"     },
   { id: "discover",    emoji: "📡",       label: "Assets Center"      },
   { id: "executive",   emoji: "📊",       label: "Executive View"    },
-  { id: "automation",  emoji: "🤖",       label: "Automation"        },
+  // { id: "automation",  emoji: "🤖",       label: "Automation"        },
   { id: "compliance",  Icon: ShieldCheck, label: "Compliance Center" },
 ];
 
@@ -2134,7 +2301,7 @@ const REPORT_LABELS: Record<ReportKey, string> = {
   mitre: "MITRE ATT&CK mapping", actions: "Containment actions",
 };
 
-export default function Stage6Dashboard({ title, industry, orgName, userEmail = "", assetCount, assets = [] }: Stage6Props) {
+export default function Stage6Dashboard({ title, industry, orgName, userEmail = "", assetCount, assets = [], caseId }: Stage6Props) {
   const router = useRouter();
   const [activeTab, setActiveTab]   = useState<TabId>("reports");
   const [selectedInc, setSelectedInc] = useState(0);
@@ -2142,6 +2309,141 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
   const [modalSent, setModalSent]   = useState(false);
   const [reportEmail, setReportEmail] = useState(userEmail);
   const [checks, setChecks] = useState<Record<ReportKey, boolean>>({ exec: true, timeline: true, mitre: true, actions: true });
+  const [modalSending, setModalSending] = useState(false);
+
+  // Sizing Questionnaire State
+  const [showSizingModal, setShowSizingModal] = useState(false);
+  const [sizingSubmitting, setSizingSubmitting] = useState(false);
+  const [sizingCompleted, setSizingCompleted] = useState(false);
+  const [sizingError, setSizingError] = useState("");
+  const [sizingData, setSizingData] = useState({
+    companyName: orgName || "",
+    employeeCount: "",
+    endpointsCount: "",
+    workerNodesCount: "",
+    integrations: {
+      firewall: "",
+      ipsIds: "",
+      webApps: "",
+      database: "",
+      domainControllers: "",
+      dnsServer: "",
+      vpn: "",
+      waf: "",
+      switchesRouters: "",
+    },
+    environmentType: "On-premises",
+    environmentDetails: "",
+    connectionType: "Secure Internet Connection (TLS)",
+    ipsecTunnelsCount: "",
+    retentionPeriod: "",
+    dailyIngestionVolume: "",
+    supportHours: "",
+    edrRequired: "No",
+    dfirHours: "",
+    logVisibilityRequired: "No",
+    currentSiemEdr: "",
+    airGapped: "No",
+  });
+
+  async function handleSizingSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!sizingData.companyName.trim()) {
+      setSizingError("Company Name is required.");
+      return;
+    }
+    setSizingSubmitting(true);
+    setSizingError("");
+
+    try {
+      const activeIntegrations: string[] = [];
+      if (sizingData.integrations.firewall) activeIntegrations.push(`Firewall: ${sizingData.integrations.firewall}`);
+      if (sizingData.integrations.ipsIds) activeIntegrations.push(`IPS/IDS: ${sizingData.integrations.ipsIds}`);
+      if (sizingData.integrations.webApps) activeIntegrations.push(`Web Apps: ${sizingData.integrations.webApps}`);
+      if (sizingData.integrations.database) activeIntegrations.push(`Database: ${sizingData.integrations.database}`);
+      if (sizingData.integrations.domainControllers) activeIntegrations.push(`Domain Controllers: ${sizingData.integrations.domainControllers}`);
+      if (sizingData.integrations.dnsServer) activeIntegrations.push(`DNS Server: ${sizingData.integrations.dnsServer}`);
+      if (sizingData.integrations.vpn) activeIntegrations.push(`VPN: ${sizingData.integrations.vpn}`);
+      if (sizingData.integrations.waf) activeIntegrations.push(`WAF: ${sizingData.integrations.waf}`);
+      if (sizingData.integrations.switchesRouters) activeIntegrations.push(`Switches/Routers: ${sizingData.integrations.switchesRouters}`);
+
+      let envType = sizingData.environmentType;
+      if ((sizingData.environmentType === "Cloud" || sizingData.environmentType === "Hybrid") && sizingData.environmentDetails) {
+        envType = `${sizingData.environmentType} (${sizingData.environmentDetails})`;
+      }
+
+      let connType = sizingData.connectionType;
+      if (sizingData.connectionType === "Dedicated VPN/IPsec Tunnel" && sizingData.ipsecTunnelsCount) {
+        connType = `Dedicated VPN/IPsec Tunnel (${sizingData.ipsecTunnelsCount} tunnels)`;
+      }
+
+      const res = await fetch("/api/sizing/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: userEmail || "sandbox@cognna.co",
+          company_name: sizingData.companyName,
+          employee_count: sizingData.employeeCount,
+          endpoints_count: sizingData.endpointsCount,
+          worker_nodes_count: sizingData.workerNodesCount,
+          integrations: activeIntegrations,
+          environment_type: envType,
+          connection_type: connType,
+          retention_period: sizingData.retentionPeriod,
+          daily_ingestion_volume: sizingData.dailyIngestionVolume,
+          support_hours: sizingData.supportHours,
+          edr_required: sizingData.edrRequired,
+          dfir_hours: sizingData.dfirHours,
+          log_visibility_required: sizingData.logVisibilityRequired,
+          current_siem_edr: sizingData.currentSiemEdr,
+          air_gapped: sizingData.airGapped,
+        }),
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result.error || "Failed to submit sizing questionnaire");
+      }
+
+      setSizingCompleted(true);
+    } catch (err: any) {
+      console.error("Sizing submission error:", err);
+      setSizingError(err.message || "An unexpected error occurred.");
+    } finally {
+      setSizingSubmitting(false);
+    }
+  }
+
+  async function handleSendEmailModal() {
+    setModalSending(true);
+    try {
+      const period = "Annual";
+      const { generatePDF } = await import("@/lib/report-pdf");
+      const { generateCSV } = await import("@/lib/report-csv");
+
+      const pdfB64 = await generatePDF("Case Management", period, "ACME", false);
+      const csvB64 = generateCSV("Case Management", period, "ACME", false);
+
+      await fetch("/api/report/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: reportEmail,
+          reportType: "Case Management",
+          period,
+          orgName: "ACME",
+          pdfBase64: pdfB64,
+          csvBase64: csvB64,
+        }),
+      });
+
+      setModalSent(true);
+    } catch (err) {
+      console.error("Failed to send email from modal", err);
+    } finally {
+      setModalSending(false);
+    }
+  }
 
   const initials = getInitials(title);
   const socTitle = orgName?.trim() ? `${orgName.trim()} Security Operations Center` : "Your Security Operations Center";
@@ -2258,8 +2560,10 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
         </div>
       </div>
 
+      <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+
       {/* HERO BAR */}
-      <div style={{ height: 60, flexShrink: 0, background: "rgba(30,80,160,0.1)", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", alignItems: "center", padding: "0 20px" }}>
+      <div style={{ height: 60, flexShrink: 0, background: "rgba(30,80,160,0.1)", borderBottom: "1px solid rgba(255,255,255,0.05)", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px" }}>
         <div>
           <p style={{ fontSize: 10, fontWeight: 700, color: "#3b82f6", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 3 }}>
             Personalized for {title || "Security Professional"} · {industry || "Enterprise"}
@@ -2269,6 +2573,28 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
             Showing data relevant to: <span style={{ color: "#06b6d4" }}>NCA/SAMA readiness</span>
           </p>
         </div>
+        <button
+          onClick={() => setShowSizingModal(true)}
+          style={{
+            padding: "10px 20px",
+            borderRadius: 8,
+            background: "#3d8ef0",
+            color: "#fff",
+            fontSize: 13,
+            fontWeight: 600,
+            border: "none",
+            cursor: "pointer",
+            transition: "background 0.15s, transform 0.1s",
+            boxShadow: "0 4px 6px -1px rgba(59, 130, 246, 0.2), 0 2px 4px -1px rgba(59, 130, 246, 0.1)",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = "#2563eb"; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = "#3d8ef0"; }}
+        >
+          Connect my environment
+        </button>
       </div>
 
       {/* KPI ROW */}
@@ -2334,7 +2660,7 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
               {activeTab === "discover"    && <LogDiscoverSidebar cveList={cveList} />}
               {activeTab === "executive"   && <ExecutiveSidebar />}
               {activeTab === "automation"  && <AutomationSidebar />}
-              {activeTab === "compliance"  && <ComplianceCenterSidebar />}
+              {activeTab === "compliance"  && <ComplianceCenterSidebar onContactSales={() => setShowSizingModal(true)} />}
               {activeTab === "reports"     && <ReportsSidebar userEmail={userEmail} />}
             </motion.div>
           </AnimatePresence>
@@ -2344,6 +2670,7 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
       {/* BOTTOM BAR */}
       <div style={{ height: 36, flexShrink: 0, borderTop: "1px solid rgba(255,255,255,0.07)", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 20px", background: "#0a0d14" }}>
         <span style={{ fontSize: 11, color: "#374151" }}>Case #IR-2024-0147 · Resolved · 4m 12s</span>
+        {/* Commented out per user request
         <button
           onClick={() => setShowModal(true)}
           style={{ fontSize: 11, fontWeight: 600, color: "#3b82f6", background: "transparent", border: "1px solid rgba(59,130,246,0.4)", borderRadius: 6, padding: "4px 12px", cursor: "pointer", transition: "background 0.12s, border-color 0.12s" }}
@@ -2352,6 +2679,7 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
         >
           Email Summary Report
         </button>
+        */}
       </div>
 
       {/* EMAIL MODAL */}
@@ -2394,12 +2722,15 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
                   ))}
 
                   <button
-                    onClick={() => setModalSent(true)}
-                    style={{ width: "100%", padding: "12px", borderRadius: 8, background: "#3b82f6", color: "#fff", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer", marginTop: 16, marginBottom: 12 }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = "#2563eb"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = "#3b82f6"; }}
+                    onClick={handleSendEmailModal}
+                    disabled={modalSending}
+                    style={{ width: "100%", padding: "12px", borderRadius: 8, background: modalSending ? "#1e3a5f" : "#3b82f6", color: "#fff", fontSize: 13, fontWeight: 600, border: "none", cursor: modalSending ? "default" : "pointer", marginTop: 16, marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                    onMouseEnter={(e) => { if (!modalSending) e.currentTarget.style.background = "#2563eb"; }}
+                    onMouseLeave={(e) => { if (!modalSending) e.currentTarget.style.background = "#3b82f6"; }}
                   >
-                    Send Report →
+                    {modalSending ? (
+                      <><svg width="14" height="14" viewBox="0 0 14 14" style={{ animation: "spin 0.7s linear infinite" }}><circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" /><path d="M7 2 A5 5 0 0 1 12 7" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></svg>Sending…</>
+                    ) : "Send Report →"}
                   </button>
                   <div style={{ textAlign: "center" }}>
                     <button onClick={() => setShowModal(false)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 12, color: "#9ca3af" }}>Cancel</button>
@@ -2421,6 +2752,885 @@ export default function Stage6Dashboard({ title, industry, orgName, userEmail = 
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* SIZING QUESTIONNAIRE MODAL */}
+      <AnimatePresence>
+        {showSizingModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            style={{
+              position: "fixed",
+              inset: 0,
+              background: "rgba(3, 7, 18, 0.75)",
+              backdropFilter: "blur(12px)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              zIndex: 9999,
+              padding: "20px",
+            }}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setShowSizingModal(false);
+                setSizingCompleted(false);
+              }
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 15 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 15 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              style={{
+                width: "100%",
+                maxWidth: 720,
+                borderRadius: 16,
+                background: "#080c14",
+                border: "1px solid rgba(255, 255, 255, 0.08)",
+                boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4)",
+                padding: "24px",
+                position: "relative",
+                display: "flex",
+                flexDirection: "column",
+                maxHeight: "90vh",
+              }}
+            >
+              <button
+                onClick={() => {
+                  setShowSizingModal(false);
+                  setSizingCompleted(false);
+                }}
+                style={{
+                  position: "absolute",
+                  top: 18,
+                  right: 18,
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "#64748b",
+                  padding: 4,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  zIndex: 10,
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.color = "#fff"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.color = "#64748b"; }}
+              >
+                <X style={{ width: 20, height: 20 }} />
+              </button>
+
+              {!sizingCompleted ? (
+                <form onSubmit={handleSizingSubmit} style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
+                  {/* Header */}
+                  <div style={{ marginBottom: 20, paddingRight: 30 }}>
+                    <h2 style={{ fontSize: 18, fontWeight: 700, color: "#f8fafc", marginBottom: 4 }}>Cognna Sizing &amp; Infrastructure Assessment</h2>
+                    <p style={{ fontSize: 12, color: "#94a3b8" }}>
+                      Provide your organization's infrastructure metrics to contact sales and configure custom pricing.
+                    </p>
+                  </div>
+
+                  {/* Scrollable Form Body */}
+                  <div style={{ flex: 1, overflowY: "auto", paddingRight: 8, marginBottom: 20 }}>
+                    
+                    {/* SECTION 1: COMPANY INFO */}
+                    <div style={{ marginBottom: 24 }}>
+                      <h3 style={{ fontSize: 13, fontWeight: 700, color: "#3d8ef0", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: 6, marginBottom: 12 }}>
+                        Company Information &amp; Fleet Size
+                      </h3>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Company Name *</label>
+                          <input
+                            type="text"
+                            required
+                            value={sizingData.companyName}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, companyName: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Number of Employees</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 250"
+                            value={sizingData.employeeCount}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, employeeCount: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Workstation &amp; Server Endpoints</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 500"
+                            value={sizingData.endpointsCount}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, endpointsCount: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Cloud Kubernetes Worker Nodes</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 45"
+                            value={sizingData.workerNodesCount}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, workerNodesCount: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SECTION 2: ENVIRONMENT & CONNECTION */}
+                    <div style={{ marginBottom: 24 }}>
+                      <h3 style={{ fontSize: 13, fontWeight: 700, color: "#3d8ef0", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: 6, marginBottom: 12 }}>
+                        Environment Specs &amp; Connection
+                      </h3>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Environment Scope</label>
+                          <select
+                            value={sizingData.environmentType}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, environmentType: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                          >
+                            <option value="On-premises" style={{ background: "#0f172a" }}>On-premises</option>
+                            <option value="Cloud" style={{ background: "#0f172a" }}>Cloud</option>
+                            <option value="Hybrid" style={{ background: "#0f172a" }}>Hybrid</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>
+                            {sizingData.environmentType !== "On-premises" ? "Cloud Providers & Details" : "Environment Details (Optional)"}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={sizingData.environmentType !== "On-premises" ? "e.g. AWS, Azure" : "e.g. HQ datacenter"}
+                            value={sizingData.environmentDetails}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, environmentDetails: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Connection Type Preference</label>
+                          <select
+                            value={sizingData.connectionType}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, connectionType: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                          >
+                            <option value="Secure Internet Connection (TLS)" style={{ background: "#0f172a" }}>Secure Internet Connection (TLS)</option>
+                            <option value="Dedicated VPN/IPsec Tunnel" style={{ background: "#0f172a" }}>Dedicated VPN/IPsec Tunnel</option>
+                            <option value="Private Cloud Peering" style={{ background: "#0f172a" }}>Private Cloud Peering (if applicable)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>
+                            {sizingData.connectionType === "Dedicated VPN/IPsec Tunnel" ? "No. of IPsec Tunnels Needed *" : "IPsec Tunnels (if applicable)"}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 2"
+                            required={sizingData.connectionType === "Dedicated VPN/IPsec Tunnel"}
+                            value={sizingData.ipsecTunnelsCount}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, ipsecTunnelsCount: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                      </div>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Air-Gapped Environment?</label>
+                          <select
+                            value={sizingData.airGapped}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, airGapped: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                          >
+                            <option value="No" style={{ background: "#0f172a" }}>No</option>
+                            <option value="Yes" style={{ background: "#0f172a" }}>Yes</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Current SIEM / EDR Vendor (Optional)</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Splunk, Crowdstrike"
+                            value={sizingData.currentSiemEdr}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, currentSiemEdr: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SECTION 3: AGENTLESS INTEGRATIONS */}
+                    <div style={{ marginBottom: 24, marginTop: 24 }}>
+                      <h3 style={{ fontSize: 13, fontWeight: 700, color: "#3d8ef0", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: 6, marginBottom: 4 }}>
+                        Agentless Integrations (Security Log Sources)
+                      </h3>
+                      <p style={{ fontSize: 11, color: "#64748b", marginBottom: 12 }}>
+                        Provide vendor name (e.g. Cisco, Fortinet, F5) for confirmed log sources:
+                      </p>
+                      
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                        {/* Firewall */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.firewall}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, firewall: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            Firewall
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor name"
+                            disabled={!sizingData.integrations.firewall}
+                            value={sizingData.integrations.firewall}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, firewall: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.firewall ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.firewall ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* IPS/IDS */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.ipsIds}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, ipsIds: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            IPS/IDS
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor name"
+                            disabled={!sizingData.integrations.ipsIds}
+                            value={sizingData.integrations.ipsIds}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, ipsIds: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.ipsIds ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.ipsIds ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* Web Apps */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.webApps}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, webApps: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            Web Applications
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor / Framework"
+                            disabled={!sizingData.integrations.webApps}
+                            value={sizingData.integrations.webApps}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, webApps: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.webApps ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.webApps ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* Database */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.database}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, database: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            Database
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor (e.g. Oracle, MSSQL)"
+                            disabled={!sizingData.integrations.database}
+                            value={sizingData.integrations.database}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, database: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.database ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.database ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* Domain Controllers */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.domainControllers}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, domainControllers: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            Domain Controllers
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor (e.g. Active Directory)"
+                            disabled={!sizingData.integrations.domainControllers}
+                            value={sizingData.integrations.domainControllers}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, domainControllers: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.domainControllers ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.domainControllers ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* DNS Server */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.dnsServer}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, dnsServer: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            DNS Server
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor (e.g. Infoblox)"
+                            disabled={!sizingData.integrations.dnsServer}
+                            value={sizingData.integrations.dnsServer}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, dnsServer: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.dnsServer ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.dnsServer ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* VPN */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.vpn}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, vpn: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            VPN
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor (e.g. FortiClient)"
+                            disabled={!sizingData.integrations.vpn}
+                            value={sizingData.integrations.vpn}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, vpn: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.vpn ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.vpn ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* WAF */}
+                        <div>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.waf}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, waf: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            WAF
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor name"
+                            disabled={!sizingData.integrations.waf}
+                            value={sizingData.integrations.waf}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, waf: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.waf ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.waf ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+
+                        {/* Core Switches / Routers */}
+                        <div style={{ gridColumn: "span 2" }}>
+                          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 4, cursor: "pointer" }}>
+                            <input
+                              type="checkbox"
+                              checked={!!sizingData.integrations.switchesRouters}
+                              onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, switchesRouters: e.target.checked ? "Yes" : "" } }))}
+                              style={{ accentColor: "#3d8ef0" }}
+                            />
+                            Core Switches &amp; Routers
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Vendor (e.g. Cisco Nexus, Juniper)"
+                            disabled={!sizingData.integrations.switchesRouters}
+                            value={sizingData.integrations.switchesRouters}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, integrations: { ...prev.integrations, switchesRouters: e.target.value } }))}
+                            style={{
+                              width: "100%",
+                              background: sizingData.integrations.switchesRouters ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "6px 10px",
+                              color: "#fff",
+                              fontSize: 12,
+                              outline: "none",
+                              opacity: sizingData.integrations.switchesRouters ? 1 : 0.4,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* SECTION 4: MONITORING & OPERATIONS REQUIREMENTS */}
+                    <div style={{ marginTop: 24 }}>
+                      <h3 style={{ fontSize: 13, fontWeight: 700, color: "#3d8ef0", textTransform: "uppercase", letterSpacing: "0.05em", borderBottom: "1px solid rgba(255,255,255,0.06)", paddingBottom: 6, marginBottom: 12 }}>
+                        Monitoring &amp; Operations Requirements
+                      </h3>
+                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Log Retention Period</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 90 days, 1 year"
+                            value={sizingData.retentionPeriod}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, retentionPeriod: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Daily Log Ingestion Volume (GB)</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 150"
+                            value={sizingData.dailyIngestionVolume}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, dailyIngestionVolume: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Cognna Support Hours Required</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 24/7 or 8x5"
+                            value={sizingData.supportHours}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, supportHours: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Cognna EDR Required?</label>
+                          <select
+                            value={sizingData.edrRequired}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, edrRequired: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                          >
+                            <option value="No" style={{ background: "#0f172a" }}>No</option>
+                            <option value="Yes" style={{ background: "#0f172a" }}>Yes</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Requested DFIR Hours</label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 30 (NCA Min: 30, SAMA: 15)"
+                            value={sizingData.dfirHours}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, dfirHours: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                            onFocus={(e) => { e.currentTarget.style.borderColor = "#3d8ef0"; }}
+                            onBlur={(e) => { e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)"; }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#94a3b8", marginBottom: 6 }}>Log Visibility (Discovery) Required?</label>
+                          <select
+                            value={sizingData.logVisibilityRequired}
+                            onChange={(e) => setSizingData(prev => ({ ...prev, logVisibilityRequired: e.target.value }))}
+                            style={{
+                              width: "100%",
+                              background: "rgba(255,255,255,0.03)",
+                              border: "1px solid rgba(255,255,255,0.08)",
+                              borderRadius: 6,
+                              padding: "8px 12px",
+                              color: "#fff",
+                              fontSize: 13,
+                              outline: "none",
+                              boxSizing: "border-box",
+                            }}
+                          >
+                            <option value="No" style={{ background: "#0f172a" }}>No</option>
+                            <option value="Yes" style={{ background: "#0f172a" }}>Yes</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {sizingError && (
+                    <div style={{ color: "#ef4444", fontSize: 12, marginBottom: 12, fontWeight: 500 }}>
+                      ⚠ {sizingError}
+                    </div>
+                  )}
+
+                  {/* Form Footer */}
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 12, borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: 16 }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowSizingModal(false)}
+                      style={{
+                        background: "transparent",
+                        border: "1px solid rgba(255,255,255,0.15)",
+                        borderRadius: 6,
+                        padding: "8px 16px",
+                        fontSize: 13,
+                        color: "#94a3b8",
+                        cursor: "pointer",
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.color = "#fff"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.3)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.color = "#94a3b8"; e.currentTarget.style.borderColor = "rgba(255,255,255,0.15)"; }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={sizingSubmitting}
+                      style={{
+                        background: "#3d8ef0",
+                        border: "none",
+                        borderRadius: 6,
+                        padding: "8px 20px",
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: "#fff",
+                        cursor: sizingSubmitting ? "default" : "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                      onMouseEnter={(e) => { if (!sizingSubmitting) e.currentTarget.style.background = "#2563eb"; }}
+                      onMouseLeave={(e) => { if (!sizingSubmitting) e.currentTarget.style.background = "#3d8ef0"; }}
+                    >
+                      {sizingSubmitting ? (
+                        <>
+                          <svg width="14" height="14" viewBox="0 0 14 14" style={{ animation: "spin 0.7s linear infinite" }}>
+                            <circle cx="7" cy="7" r="5" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="2" />
+                            <path d="M7 2 A5 5 0 0 1 12 7" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+                          </svg>
+                          Submitting…
+                        </>
+                      ) : (
+                        "Submit Sizing Details"
+                      )}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                /* Success screen */
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  style={{ textAlign: "center", padding: "32px 0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}
+                >
+                  <div
+                    style={{
+                      width: 56,
+                      height: 56,
+                      borderRadius: "50%",
+                      background: "rgba(16,185,129,0.1)",
+                      border: "1px solid rgba(16,185,129,0.3)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginBottom: 20,
+                    }}
+                  >
+                    <Check style={{ width: 26, height: 26, color: "#10b981" }} />
+                  </div>
+                  <h3 style={{ fontSize: 18, fontWeight: 700, color: "#f8fafc", marginBottom: 8 }}>Thank You for Submitting Your Sizing Details!</h3>
+                  <p style={{ fontSize: 13, color: "#94a3b8", maxWidth: 460, margin: "0 auto 24px", lineHeight: 1.5 }}>
+                    We appreciate you taking the time to share your infrastructure scope with us. Your metrics have been successfully logged in our systems, and a copy has been sent to your inbox. Our sales and engineering teams are already reviewing your requirements and will reach out shortly to design the perfect custom security deployment for your organization!
+                  </p>
+                  <button
+                    onClick={() => {
+                      setShowSizingModal(false);
+                      setSizingCompleted(false);
+                    }}
+                    style={{
+                      background: "#3d8ef0",
+                      border: "none",
+                      borderRadius: 6,
+                      padding: "10px 24px",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: "#fff",
+                      cursor: "pointer",
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = "#2563eb"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = "#3d8ef0"; }}
+                  >
+                    Done
+                  </button>
+                </motion.div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      </div>{/* end CEO dashboard wrapper */}
     </motion.div>
   );
 }

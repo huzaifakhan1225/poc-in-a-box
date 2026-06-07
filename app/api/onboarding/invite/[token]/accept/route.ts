@@ -85,6 +85,60 @@ export async function POST(
       .eq("id", leadId);
   }
 
+  // 3b. Assign teammate to the same journey as the inviter and pre-seed Connect Assets progress
+  // Try three sources for journey_id, in order of reliability
+  let journeyId: string | null = invite.journey_id ?? null;
+
+  if (!journeyId && invite.invited_by_lead_id) {
+    const { data: inviterAssignment } = await supabase
+      .from("journey_assignments")
+      .select("journey_id")
+      .eq("lead_id", invite.invited_by_lead_id)
+      .eq("tenant_id", tenant.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    journeyId = inviterAssignment?.journey_id ?? null;
+  }
+
+  if (!journeyId) {
+    // Final fallback: use the tenant's currently published journey
+    const { data: publishedJourney } = await supabase
+      .from("onboarding_flows")
+      .select("id")
+      .eq("tenant_id", tenant.id)
+      .eq("status", "published")
+      .eq("is_deleted", 0)
+      .maybeSingle();
+    journeyId = publishedJourney?.id ?? null;
+  }
+
+  if (journeyId && leadId) {
+    const assignedAt = new Date().toISOString();
+    const { data: newAssignment } = await supabase
+      .from("journey_assignments")
+      .upsert(
+        { tenant_id: tenant.id, lead_id: leadId, journey_id: journeyId, sequence_order: 1, assigned_at: assignedAt },
+        { onConflict: "lead_id,journey_id" }
+      )
+      .select("id")
+      .single();
+
+    if (newAssignment) {
+      await supabase.from("journey_responses").upsert(
+        {
+          tenant_id: tenant.id,
+          assignment_id: newAssignment.id,
+          step_index: 1,
+          field_id: "amplitude_progress",
+          value: { stageIndex: 1 },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "assignment_id,step_index,field_id" }
+      );
+    }
+  }
+
   // 4. Update participant record
   const { data: participant, error: partError } = await supabase
     .from("onboarding_case_participants")

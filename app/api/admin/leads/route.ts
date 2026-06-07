@@ -78,16 +78,29 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // Fetch which leads have sizing assessments
+  const { data: assessments } = await supabase
+    .from("sizing_assessments")
+    .select("*")
+    .in("lead_id", leadIds);
+  
+  const sizingMap: Record<string, any> = {};
+  for (const a of assessments || []) {
+    sizingMap[a.lead_id] = a;
+  }
+
   // Merge: leads table values take priority; journey responses fill nulls
   const mergedLeads = leads.map((lead) => {
     const patch = profileMap[lead.id];
-    if (!patch) return lead;
+    const sizingAssessment = sizingMap[lead.id] || null;
     return {
       ...lead,
-      persona: lead.persona ?? patch.persona ?? null,
-      industry: lead.industry ?? patch.industry ?? null,
-      company_size: lead.company_size ?? patch.company_size ?? null,
-      main_challenge: lead.main_challenge ?? patch.main_challenge ?? null,
+      persona: lead.persona ?? patch?.persona ?? null,
+      industry: lead.industry ?? patch?.industry ?? null,
+      company_size: lead.company_size ?? patch?.company_size ?? null,
+      main_challenge: lead.main_challenge ?? patch?.main_challenge ?? null,
+      has_sizing: !!sizingAssessment,
+      sizing: sizingAssessment,
     };
   });
 

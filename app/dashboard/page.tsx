@@ -250,6 +250,7 @@ export default function DashboardPage() {
         userEmail={profile.email}
         assetCount={selectedAssets.length || 328}
         assets={selectedAssets}
+        caseId={caseId ?? undefined}
       />
     );
   }

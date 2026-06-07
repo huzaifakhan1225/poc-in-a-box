@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { email, name } = await req.json();
+  const { email, name, assignmentId } = await req.json();
   if (!email || !email.includes("@")) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
   }
@@ -84,6 +84,16 @@ export async function POST(req: NextRequest) {
     .update({ status: "delegated", updated_at: new Date().toISOString() })
     .eq("id", activeCase.id);
 
+  // Look up the inviter's current journey assignment by the assignmentId passed from the frontend
+  const { data: inviterAssignment } = assignmentId
+    ? await supabase
+        .from("journey_assignments")
+        .select("journey_id")
+        .eq("id", assignmentId)
+        .eq("lead_id", lead.id)
+        .maybeSingle()
+    : { data: null };
+
   // Generate invite token
   const inviteToken = crypto.randomBytes(16).toString("hex");
   const expiresAt = new Date();
@@ -98,6 +108,7 @@ export async function POST(req: NextRequest) {
       invited_role: "technical_contributor",
       token: inviteToken,
       expires_at: expiresAt.toISOString(),
+      journey_id: inviterAssignment?.journey_id ?? null,
     });
 
   if (inviteError) {
