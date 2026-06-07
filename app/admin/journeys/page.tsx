@@ -30,6 +30,13 @@ const TEMPLATE_COLORS: Record<string, string> = {
   custom: "text-slate-400 bg-slate-500/10 border-slate-500/20",
 };
 
+const TEMPLATE_LABELS: Record<string, string> = {
+  amplitude: "agentic experience",
+  canva: "agentic experience focused",
+  blank: "blank",
+  custom: "custom",
+};
+
 export default function JourneysPage() {
   const router = useRouter();
   const [journeys, setJourneys] = useState<Journey[]>([]);
@@ -206,7 +213,7 @@ export default function JourneysPage() {
                           TEMPLATE_COLORS[j.template_type] ?? TEMPLATE_COLORS.custom
                         }`}
                       >
-                        {j.template_type}
+                        {TEMPLATE_LABELS[j.template_type] ?? j.template_type}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-slate-400">{j.assigned_count}</td>

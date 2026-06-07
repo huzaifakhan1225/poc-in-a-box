@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Shield, ArrowRight, CheckCircle, Mail, Lock,
-  Server, Cloud, Globe, MessageSquare, CheckSquare, Key
+  Server, Cloud, Globe, MessageSquare, CheckSquare, Key, ChevronDown
 } from "lucide-react";
 
 const SOCIAL_PROOF = [
@@ -31,16 +31,83 @@ const STATS = [
 
 const RESEND_COOLDOWN = 60;
 
+const COUNTRIES = [
+  { code: "SA", name: "Saudi Arabia", dialCode: "+966", flag: "🇸🇦" },
+  { code: "AE", name: "United Arab Emirates", dialCode: "+971", flag: "🇦🇪" },
+  { code: "IN", name: "India", dialCode: "+91", flag: "🇮🇳" },
+  { code: "US", name: "United States", dialCode: "+1", flag: "🇺🇸" },
+  { code: "GB", name: "United Kingdom", dialCode: "+44", flag: "🇬🇧" },
+  { code: "BH", name: "Bahrain", dialCode: "+973", flag: "🇧🇭" },
+  { code: "KW", name: "Kuwait", dialCode: "+965", flag: "🇰🇼" },
+  { code: "OM", name: "Oman", dialCode: "+968", flag: "🇴🇲" },
+  { code: "QA", name: "Qatar", dialCode: "+974", flag: "🇶🇦" },
+  { code: "EG", name: "Egypt", dialCode: "+20", flag: "🇪🇬" },
+  { code: "JO", name: "Jordan", dialCode: "+962", flag: "🇯🇴" },
+  { code: "PK", name: "Pakistan", dialCode: "+92", flag: "🇵🇰" },
+  { code: "SG", name: "Singapore", dialCode: "+65", flag: "🇸🇬" },
+  { code: "CA", name: "Canada", dialCode: "+1", flag: "🇨🇦" },
+  { code: "AU", name: "Australia", dialCode: "+61", flag: "🇦🇺" },
+];
+
 export default function SignUpPage() {
   const [step, setStep] = useState<"email" | "otp">("email");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [selectedCountry, setSelectedCountry] = useState(COUNTRIES[0]);
+  const [showDropdown, setShowDropdown] = useState(false);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resendTimer, setResendTimer] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const detectCountry = async () => {
+      try {
+        const response = await fetch("https://ipapi.co/json/");
+        if (response.ok) {
+          const data = await response.json();
+          const countryCode = data.country_code;
+          const found = COUNTRIES.find((c) => c.code === countryCode);
+          if (found) {
+            setSelectedCountry(found);
+            return;
+          }
+        }
+      } catch (e) {
+        console.error("Failed to detect country from ipapi, trying fallback...", e);
+      }
+      
+      try {
+        const response = await fetch("https://freeipapi.com/api/json");
+        if (response.ok) {
+          const data = await response.json();
+          const countryCode = data.countryCode;
+          const found = COUNTRIES.find((c) => c.code === countryCode);
+          if (found) {
+            setSelectedCountry(found);
+          }
+        }
+      } catch (e) {
+        console.error("Failed to detect country from fallback API:", e);
+      }
+    };
+
+    detectCountry();
+  }, []);
 
   const tenantQuery = () => {
     if (typeof window === "undefined") return "";
@@ -76,14 +143,19 @@ export default function SignUpPage() {
   const handleEmailSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!email.trim()) return;
+    if (!phone.trim()) {
+      setError("Mobile number is required");
+      return;
+    }
     setLoading(true);
     setError("");
 
     try {
+      const fullPhone = `${selectedCountry.dialCode} ${phone.trim()}`;
       const res = await fetch(`/api/send-otp${tenantQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), flow: "signup" }),
+        body: JSON.stringify({ email: email.trim(), phone: fullPhone, flow: "signup" }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -163,10 +235,11 @@ export default function SignUpPage() {
     if (resendTimer > 0) return;
     setError("");
     try {
+      const fullPhone = `${selectedCountry.dialCode} ${phone.trim()}`;
       await fetch(`/api/send-otp${tenantQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), flow: "signup" }),
+        body: JSON.stringify({ email: email.trim(), phone: fullPhone, flow: "signup" }),
       });
       startResendTimer();
       setOtp(["", "", "", "", "", ""]);
@@ -311,6 +384,54 @@ export default function SignUpPage() {
                       required
                       className="w-full bg-white/5 border border-white/10 rounded-xl px-5 py-3.5 text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500/60 focus:bg-white/7 transition-all text-sm"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-xxs font-semibold text-slate-400 uppercase tracking-wider mb-2">Mobile Number</label>
+                    <div className="flex gap-2">
+                      {/* Country Code Dropdown */}
+                      <div className="relative shrink-0" ref={dropdownRef}>
+                        <button
+                          type="button"
+                          onClick={() => setShowDropdown(!showDropdown)}
+                          className="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-xl px-3.5 py-3.5 text-white text-sm focus:outline-none focus:border-blue-500/60 hover:bg-white/7 transition-all cursor-pointer select-none"
+                        >
+                          <span className="text-base">{selectedCountry.flag}</span>
+                          <span>{selectedCountry.dialCode}</span>
+                          <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                        </button>
+                        
+                        {showDropdown && (
+                          <div className="absolute left-0 mt-2 w-64 max-h-60 overflow-y-auto bg-[#0c1322] border border-white/10 rounded-xl py-1.5 shadow-2xl shadow-black/80 z-50">
+                            {COUNTRIES.map((c) => (
+                              <button
+                                key={c.code}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedCountry(c);
+                                  setShowDropdown(false);
+                                }}
+                                className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-white/5 text-left text-sm text-slate-300 hover:text-white transition-colors"
+                              >
+                                <span className="text-base shrink-0">{c.flag}</span>
+                                <span className="font-medium text-slate-200 shrink-0">{c.dialCode}</span>
+                                <span className="text-slate-400 truncate text-xs">{c.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Phone input */}
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value.replace(/[^\d\s-]/g, ""))}
+                        placeholder="50 000 0000"
+                        required
+                        className="flex-1 bg-white/5 border border-white/10 rounded-xl px-5 py-3.5 text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500/60 focus:bg-white/7 transition-all text-sm"
+                      />
+                    </div>
                   </div>
 
                   {error && <p className="text-sm text-red-400">{error}</p>}

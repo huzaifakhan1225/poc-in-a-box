@@ -8,8 +8,9 @@ export async function POST(req: NextRequest) {
   if ("response" in tenantResult) return tenantResult.response;
   const { tenant } = tenantResult;
 
-  const { email, flow } = await req.json();
+  const { email, phone, flow } = await req.json();
   const normalizedEmail = String(email ?? "").toLowerCase().trim();
+  const normalizedPhone = String(phone ?? "").trim();
 
   if (!normalizedEmail || !normalizedEmail.includes("@")) {
     return NextResponse.json({ error: "Valid email required" }, { status: 400 });
@@ -17,6 +18,10 @@ export async function POST(req: NextRequest) {
 
   // Enforce flow checks
   if (flow === "signup") {
+    if (!normalizedPhone) {
+      return NextResponse.json({ error: "Mobile number is required" }, { status: 400 });
+    }
+
     const { data: existingLead } = await supabase
       .from("leads")
       .select("id, completed_at")
@@ -73,13 +78,19 @@ export async function POST(req: NextRequest) {
     </div>
   `;
 
+  const leadData: any = {
+    tenant_id: tenant.id,
+    email: normalizedEmail,
+    otp_sent_at: new Date().toISOString(),
+    email_content: emailHtml,
+  };
+
+  if (flow === "signup" && normalizedPhone) {
+    leadData.phone = normalizedPhone;
+  }
+
   await supabase.from("leads").upsert(
-    {
-      tenant_id: tenant.id,
-      email: normalizedEmail,
-      otp_sent_at: new Date().toISOString(),
-      email_content: emailHtml,
-    },
+    leadData,
     { onConflict: "tenant_id,email", ignoreDuplicates: false }
   );
 

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { CheckCircle, Clock, Search, X, Plus, Trash2 } from "lucide-react";
+import { CheckCircle, Clock, Search, X, Plus, Trash2, Download } from "lucide-react";
 
 interface Lead {
   id: string;
   email: string;
+  phone: string | null;
   persona: string | null;
   industry: string | null;
   company_size: string | null;
@@ -67,6 +68,14 @@ export default function AdminLeadsPage() {
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmDeleteLead, setConfirmDeleteLead] = useState<string | null>(null);
+
+  const [dateFrom, setDateFrom] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [dateTo, setDateTo] = useState(() => new Date().toISOString().slice(0, 10));
 
   useEffect(() => {
     fetch("/api/admin/leads")
@@ -108,6 +117,7 @@ export default function AdminLeadsPage() {
   const closePanel = () => {
     setSelectedLead(null);
     setAssignments([]);
+    setConfirmDeleteLead(null);
   };
 
   const assignJourney = async () => {
@@ -140,12 +150,53 @@ export default function AdminLeadsPage() {
     loadAssignments(selectedLead.id);
   };
 
-  const filtered = leads.filter(
-    (l) =>
-      l.email.toLowerCase().includes(search.toLowerCase()) ||
-      (l.persona || "").toLowerCase().includes(search.toLowerCase()) ||
-      (l.industry || "").toLowerCase().includes(search.toLowerCase())
-  );
+  const deleteLead = async (id: string) => {
+    await fetch(`/api/admin/leads/${id}`, { method: "DELETE" });
+    setConfirmDeleteLead(null);
+    setLeads((prev) => prev.filter((l) => l.id !== id));
+    if (selectedLead?.id === id) closePanel();
+  };
+
+  const filtered = leads.filter((l) => {
+    const q = search.toLowerCase();
+    const matchSearch =
+      l.email.toLowerCase().includes(q) ||
+      (l.phone || "").toLowerCase().includes(q) ||
+      (l.persona || "").toLowerCase().includes(q) ||
+      (l.industry || "").toLowerCase().includes(q);
+
+    const created = new Date(l.created_at);
+    const from = new Date(dateFrom);
+    const to = new Date(dateTo);
+    to.setHours(23, 59, 59, 999);
+    const matchDate = created >= from && created <= to;
+
+    return matchSearch && matchDate;
+  });
+
+  const downloadCSV = () => {
+    const headers = ["Email", "Phone", "Persona", "Industry", "Company Size", "Challenge", "Status", "Joined"];
+    const rows = filtered.map((l) => [
+      l.email,
+      l.phone || "",
+      l.persona || "",
+      l.industry || "",
+      l.company_size || "",
+      l.main_challenge || "",
+      l.completed_at ? "Completed" : l.otp_verified_at ? "Verified" : "Pending",
+      new Date(l.created_at).toLocaleDateString("en-GB"),
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `leads_${dateFrom}_to_${dateTo}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const completed = leads.filter((l) => l.completed_at).length;
   const verified = leads.filter((l) => l.otp_verified_at).length;
@@ -165,15 +216,43 @@ export default function AdminLeadsPage() {
           </div>
         </div>
 
-        {/* Search */}
-        <div className="relative mb-5">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by email, persona, or industry..."
-            className="w-full max-w-md bg-white/3 border border-white/7 rounded-xl pl-10 pr-4 py-2.5 text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500/30 text-sm"
-          />
+        {/* Toolbar: search + date range + export */}
+        <div className="flex flex-wrap items-center gap-3 mb-5">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-600" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by email, phone, persona, or industry..."
+              className="w-full bg-white/3 border border-white/7 rounded-xl pl-10 pr-4 py-2.5 text-white placeholder:text-slate-600 focus:outline-none focus:border-blue-500/30 text-sm"
+            />
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500 whitespace-nowrap">From</span>
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="bg-white/3 border border-white/7 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500/30 [color-scheme:dark]"
+            />
+            <span className="text-xs text-slate-500 whitespace-nowrap">To</span>
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="bg-white/3 border border-white/7 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-blue-500/30 [color-scheme:dark]"
+            />
+          </div>
+
+          <button
+            onClick={downloadCSV}
+            disabled={filtered.length === 0}
+            className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/5 border border-white/8 text-slate-300 hover:text-white hover:bg-white/8 text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CSV
+          </button>
         </div>
 
         {loading ? (
@@ -182,24 +261,26 @@ export default function AdminLeadsPage() {
             Loading leads...
           </div>
         ) : (
-          <div className="bg-white/3 border border-white/7 rounded-2xl overflow-hidden">
-            <table className="w-full text-sm">
+          <div className="bg-white/3 border border-white/7 rounded-2xl overflow-x-auto">
+            <table className="w-full text-sm min-w-[1080px]">
               <thead>
                 <tr className="border-b border-white/5">
-                  <th className="text-left text-xs font-medium text-slate-500 px-5 py-3.5">Email</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Persona</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Industry</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Company Size</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Challenge</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Status</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Journey</th>
-                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5">Joined</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-5 py-3.5 whitespace-nowrap">Email</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Phone</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Persona</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Industry</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Company Size</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Challenge</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Status</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Journey</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Joined</th>
+                  <th className="text-left text-xs font-medium text-slate-500 px-4 py-3.5 whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
                 {filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="text-center text-slate-600 px-5 py-12">
+                    <td colSpan={10} className="text-center text-slate-600 px-5 py-12">
                       {search ? "No leads match your search." : "No leads yet."}
                     </td>
                   </tr>
@@ -218,6 +299,7 @@ export default function AdminLeadsPage() {
                           <span className="text-slate-200 text-sm">{lead.email}</span>
                         </div>
                       </td>
+                      <td className="px-4 py-3.5 text-slate-400 font-mono text-xs">{lead.phone || <span className="text-slate-700">—</span>}</td>
                       <td className="px-4 py-3.5 text-slate-400">{lead.persona || <span className="text-slate-700">—</span>}</td>
                       <td className="px-4 py-3.5 text-slate-400">{lead.industry || <span className="text-slate-700">—</span>}</td>
                       <td className="px-4 py-3.5 text-slate-400">{lead.company_size || <span className="text-slate-700">—</span>}</td>
@@ -241,6 +323,36 @@ export default function AdminLeadsPage() {
                         <span className="text-xs text-slate-500">View →</span>
                       </td>
                       <td className="px-4 py-3.5 text-xs text-slate-600">{fmt(lead.created_at)}</td>
+                      <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                        {isAdminOrOwner && (
+                          <div className="flex items-center gap-1">
+                            {confirmDeleteLead === lead.id ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  onClick={() => deleteLead(lead.id)}
+                                  className="px-2 py-1 text-xs rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25 border border-red-500/20 transition-all"
+                                >
+                                  Confirm
+                                </button>
+                                <button
+                                  onClick={() => setConfirmDeleteLead(null)}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-slate-300 hover:bg-white/5 transition-all"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmDeleteLead(lead.id)}
+                                className="p-1.5 rounded-lg text-slate-600 hover:text-red-400 hover:bg-red-500/5 transition-all"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -270,6 +382,9 @@ export default function AdminLeadsPage() {
                 </div>
                 <p className="text-sm font-medium text-white truncate">{selectedLead.email}</p>
               </div>
+              {selectedLead.phone && (
+                <p className="text-xs text-slate-400 mt-1 font-mono">{selectedLead.phone}</p>
+              )}
               <p className="text-xs text-slate-600 mt-1">Joined {fmt(selectedLead.created_at)}</p>
               {selectedLead.otp_verified_at && (
                 <p className="text-xs text-blue-400 mt-0.5">OTP verified {fmt(selectedLead.otp_verified_at)}</p>

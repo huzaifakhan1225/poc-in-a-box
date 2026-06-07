@@ -62,7 +62,7 @@ async function runTests() {
   res = await fetch(`${BASE_URL}/api/send-otp?tenant=${tenant.slug}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: mockEmail, flow: "signup" }),
+    body: JSON.stringify({ email: mockEmail, phone: "+966 500000000", flow: "signup" }),
   });
   data = await res.json();
   if (res.ok && data.success) {
@@ -114,7 +114,7 @@ async function runTests() {
   res = await fetch(`${BASE_URL}/api/send-otp?tenant=${tenant.slug}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: mockEmail, flow: "signup" }),
+    body: JSON.stringify({ email: mockEmail, phone: "+966 500000000", flow: "signup" }),
   });
   data = await res.json();
   if (res.status === 400 && data.error === "This email is already registered. Please sign in instead.") {
