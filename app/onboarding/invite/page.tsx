@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Shield, Mail, Key, Loader2, ArrowRight, CheckCircle, AlertTriangle } from "lucide-react";
 
-export default function InviteLandingPage() {
+function InviteLandingPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
@@ -349,5 +349,17 @@ export default function InviteLandingPage() {
         © {new Date().getFullYear()} COGNNA · Secure Partner Portal
       </footer>
     </div>
+  );
+}
+
+export default function InvitePage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#080c14] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+      </div>
+    }>
+      <InviteLandingPage />
+    </Suspense>
   );
 }

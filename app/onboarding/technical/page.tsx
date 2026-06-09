@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Shield, Check, Monitor, Server, Cloud, Loader2, ArrowRight, CheckCircle, AlertTriangle } from "lucide-react";
 
@@ -33,7 +33,7 @@ const ASSET_GROUPS = [
   },
 ];
 
-export default function TechnicalOnboardingPage() {
+function TechnicalOnboardingPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -275,5 +275,17 @@ export default function TechnicalOnboardingPage() {
         © {new Date().getFullYear()} COGNNA · Secure Partner Portal
       </footer>
     </div>
+  );
+}
+
+export default function TechnicalOnboarding() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#080c14] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+      </div>
+    }>
+      <TechnicalOnboardingPage />
+    </Suspense>
   );
 }

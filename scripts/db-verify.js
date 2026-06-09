@@ -43,7 +43,8 @@ const REQUIRED_TABLES = [
   "onboarding_cases",
   "onboarding_case_participants",
   "onboarding_invites",
-  "onboarding_case_responses"
+  "onboarding_case_responses",
+  "sizing_assessments"
 ];
 
 async function main() {
